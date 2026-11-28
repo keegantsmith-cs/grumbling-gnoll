@@ -171,6 +171,9 @@ export function CombatPanel({ campaign, live, tokenId, setTokenId }: { campaign:
 
   const candidates = campaign.isDM ? tokens : tokens;
   const healthIds = campaign.isDM ? (targets.length ? targets : token ? [token.id] : []) : token ? [token.id] : [];
+  // Players may heal any visible player character; damage still only ever goes to their own character
+  const healIds = campaign.isDM ? healthIds : (() => { const allies = targets.filter((id) => tokens.find((x) => x.id === id)?.characterId); return allies.length ? allies : healthIds; })();
+  const nameOf = (id: number) => tokens.find((x) => x.id === id)?.name ?? "?";
   const toggleTarget = (id: number) => setTargets((ts) => (ts.includes(id) ? ts.filter((x) => x !== id) : [...ts, id]));
 
   return (
@@ -245,7 +248,7 @@ export function CombatPanel({ campaign, live, tokenId, setTokenId }: { campaign:
           </div>
 
           <div className="group-label">Damage &amp; healing</div>
-          <DamageBox attackerId={token.id} onNarrate={campaign.isDM ? narrate : undefined} ids={healthIds} names={healthIds.map((id) => tokens.find((x) => x.id === id)?.name ?? "?")} isDM={campaign.isDM} emit={emit} defenses={campaign.isDM} />
+          <DamageBox attackerId={token.id} onNarrate={campaign.isDM ? narrate : undefined} ids={healthIds} names={healthIds.map(nameOf)} healIds={healIds} healNames={healIds.map(nameOf)} isDM={campaign.isDM} emit={emit} defenses={campaign.isDM} />
 
 
           {(["weapon", "spell", "action", "bonus", "reaction", "legendary"] as const).map((sec) => {
@@ -434,7 +437,7 @@ function Summary({ t, actor, isDM, emit, onDeath, onConc }: { t: Token; actor: A
 }
 
 /** Damage, healing and temporary HP for the targets (or for the acting creature when none are picked). */
-function DamageBox({ names, ids, isDM, emit, defenses, attackerId, onNarrate }: { names: string[]; ids: number[]; isDM: boolean; emit: Emit; defenses: boolean; attackerId: number; onNarrate?: (e: NarrEvent) => void }) {
+function DamageBox({ names, ids, healNames, healIds, isDM, emit, defenses, attackerId, onNarrate }: { names: string[]; ids: number[]; healNames: string[]; healIds: number[]; isDM: boolean; emit: Emit; defenses: boolean; attackerId: number; onNarrate?: (e: NarrEvent) => void }) {
   const [amt, setAmt] = useState("");
   const [type, setType] = useState("");
   const [half, setHalf] = useState<number[]>([]);
@@ -443,11 +446,11 @@ function DamageBox({ names, ids, isDM, emit, defenses, attackerId, onNarrate }: 
   const n = Math.abs(Math.round(Number(amt) || 0));
   const summarize = (rs: any[]) => rs.map((r) => `${r.name}: −${r.dealt}${r.notes?.length ? ` (${r.notes.join(", ")})` : ""} → ${r.hp}/${r.max}${r.dead ? " dead" : r.dropped ? " down" : ""}${r.concentration ? ` · concentration check DC ${r.concentration.dc}` : ""}`).join("; ");
   const damage = () => { if (!n) return; emit("combat:apply", { targets: ids.map((id) => ({ tokenId: id, amount: n, type, half: half.includes(id) })) }, (r) => { setMsg(summarize(r.results)); setAmt(""); setHalf([]); setFalls((r.results as any[]).filter((x) => x.dropped || x.dead).map((x) => ({ id: x.tokenId, name: x.name, kind: x.dead ? "dead" : x.character ? "down" : "kill" }))); }); };
-  const healAll = () => { if (!n) return; ids.forEach((id) => emit("combat:heal", { tokenId: id, amount: n })); setMsg(`Healed ${names.join(", ")} for ${n}`); setAmt(""); };
-  const tempAll = () => { if (!n) return; ids.forEach((id) => emit("combat:heal", { tokenId: id, amount: n, temp: true })); setMsg(`${names.join(", ")}: temporary HP ${n}`); setAmt(""); };
+  const healAll = () => { if (!n) return; healIds.forEach((id) => emit("combat:heal", { tokenId: id, amount: n })); setMsg(`Healed ${healNames.join(", ")} for ${n}`); setAmt(""); };
+  const tempAll = () => { if (!n) return; healIds.forEach((id) => emit("combat:heal", { tokenId: id, amount: n, temp: true })); setMsg(`${healNames.join(", ")}: temporary HP ${n}`); setAmt(""); };
   return (
     <div className="damage-box">
-      <div className="muted" style={{ fontSize: 13 }}>Applies to: <b>{names.join(", ") || "—"}</b></div>
+      <div className="muted" style={{ fontSize: 13 }}>{isDM ? "Applies to" : "Damage goes to"}: <b>{names.join(", ") || "—"}</b>{!isDM && <> · Heal / Temp HP go to: <b>{healNames.join(", ") || "—"}</b></>}</div>
       <div className="dmg-fields">
         <label className="dmg-amt"><span className="muted">Amount</span>
           <input type="number" min={0} value={amt} onChange={(e) => setAmt(e.target.value)} placeholder="0" aria-label="Damage or healing amount" onKeyDown={(e) => e.key === "Enter" && damage()} />

@@ -2,6 +2,7 @@
 // Everything is worked out here on the server, from the character sheet or the monster's stat block,
 // so players can't fake bonuses and DM-only numbers (monster AC, HP, actions) never leave the server.
 import type { Socket } from "socket.io";
+import { campaignRole } from "./auth.ts";
 import { all, one, parseJSON, run, type Row } from "./db.ts";
 import { describeRoll, diceList, rollDice, type DieGroup, type RolledDie, type RollResult } from "../shared/dice.ts";
 import { broadcastMap, canSee, chatOut, dmIdOf, eachSocket, fogOf, notify, postChat, tokenOnActiveMap, tokenVisible, type SocketData } from "./realtime.ts";
@@ -258,11 +259,27 @@ export function registerCombat(socket: Socket) {
     return { ok: true, results };
   }));
 
+  // Healing: you may heal yourself or any visible player character on the map. Monsters, hidden tokens and the dead stay with the DM.
   socket.on("combat:heal", (p: any, ack: unknown) => guard(ack, () => {
-    const t = mine(p);
-    const kind = p?.temp ? "temp" : "heal";
-    const out = kind === "temp" ? giveTempHp(d.campaignId!, t, clampInt(p.amount, 0, 9999)) : healToken(d.campaignId!, t, clampInt(p.amount, 0, 9999));
-    broadcastMap(d.campaignId!);
+    const cid = d.campaignId;
+    if (!cid) throw new Error("Not in a campaign");
+    const t = tokenOnActiveMap(Number(p?.tokenId), cid);
+    if (!t) throw new Error(d.isDM ? "That token isn't on the map any more" : "You can only heal player characters you can see on the map");
+    const own = controlsToken(t, d.user.id, !!d.isDM);
+    if (!own) {
+      if (!t.character_id || unseenByPlayers(t)) throw new Error("You can only heal player characters you can see on the map");
+      const sheet = loadSheet(t.character_id);
+      // must be a real player's character in this campaign (not a DM-owned NPC sheet or another campaign's)
+      if (!sheet || sheet.row.campaign_id !== cid || campaignRole(cid, sheet.row.owner_id) !== "player") throw new Error("You can only heal player characters you can see on the map");
+    }
+    if (!d.isDM) {
+      const a = buildActor(t);
+      if (a.kind === "character" && (a.deathSaves?.failures ?? 0) >= 3) throw new Error(`${t.name} has died. Ask the DM.`);
+    }
+    const by = own ? null : String(d.user.display_name ?? d.user.username ?? "Someone").slice(0, 40);
+    const amount = clampInt(p.amount, 0, 9999);
+    const out = p?.temp ? giveTempHp(cid, t, amount, by) : healToken(cid, t, amount, by);
+    broadcastMap(cid);
     return { ok: true, ...out };
   }));
 
@@ -382,7 +399,7 @@ function applyDamageTo(cid: number, t: Row, x: DamageRequest) {
   return { tokenId: t.id, name: t.name, character: a.kind === "character", dealt: total, hp: r.hp, max, temp: r.temp, notes: [...notes, ...r.notes], dropped: r.dropped, dead: r.dead, concentration: conc };
 }
 
-function healToken(cid: number, t: Row, amount: number) {
+function healToken(cid: number, t: Row, amount: number, by: string | null = null) {
   const a = buildActor(t);
   const n = Math.max(0, Math.round(amount) || 0);
   if (!n) throw new Error("Type an amount to heal");
@@ -390,17 +407,17 @@ function healToken(cid: number, t: Row, amount: number) {
   const h = healHp({ hp: a.hp ?? 0, max, temp: a.tempHp, deathSaves: a.deathSaves ?? undefined, isCharacter: a.kind === "character" }, n);
   writeHealth(t, { hp: h.hp, ...(h.deathSaves ? { deathSaves: h.deathSaves } : {}) });
   if (h.revived) { removeCondition(t, "Unconscious"); removeCondition(t, "Dead"); }
-  postChat(cid, null, "text", { text: `💚 ${t.name} regains ${h.hp - (a.hp ?? 0)} HP${a.kind === "character" || !hiddenFromPlayers(t) ? ` (HP ${h.hp}/${max})` : ""}${h.revived ? " and is back on their feet" : ""}.` }, hiddenFromPlayers(t) ? dmIdOf(cid) : null);
+  postChat(cid, null, "text", { text: `💚 ${by ? `${by} heals ${t.name} for` : `${t.name} regains`} ${h.hp - (a.hp ?? 0)} HP${a.kind === "character" || !hiddenFromPlayers(t) ? ` (HP ${h.hp}/${max})` : ""}${h.revived ? " and is back on their feet" : ""}.` }, hiddenFromPlayers(t) ? dmIdOf(cid) : null);
   return { hp: h.hp, max };
 }
 
-function giveTempHp(cid: number, t: Row, amount: number) {
+function giveTempHp(cid: number, t: Row, amount: number, by: string | null = null) {
   const a = buildActor(t);
   const n = Math.max(0, Math.round(amount) || 0);
   if (!n) throw new Error("Type an amount");
   const temp = gainTempHp(a.tempHp, n);
   writeHealth(t, { temp });
-  postChat(cid, null, "text", { text: `🛡 ${t.name} has ${temp} temporary HP${temp === a.tempHp ? " (they don't stack: the higher number is kept)" : ""}.` }, hiddenFromPlayers(t) ? dmIdOf(cid) : null);
+  postChat(cid, null, "text", { text: `🛡 ${by ? `${by} gives ${t.name}` : `${t.name} has`} ${temp} temporary HP${temp === a.tempHp ? " (they don't stack: the higher number is kept)" : ""}.` }, hiddenFromPlayers(t) ? dmIdOf(cid) : null);
   return { temp };
 }
 

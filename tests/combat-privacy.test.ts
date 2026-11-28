@@ -149,7 +149,10 @@ test("who may call: outsiders, other campaigns, and players on tokens that aren'
   ];
   const errors = new Set<string>();
   for (const id of [samTokenId, goblinId, hiddenId, dragonId, 999999]) {
-    for (const [ev, extra] of attempts) { const r = await J.ask(ev, { tokenId: id, ...extra }); assert.ok(r.error, `${ev} on ${id}`); errors.add(r.error); }
+    for (const [ev, extra] of attempts) {
+      if (ev === "combat:heal" && id === samTokenId) continue; // healing an ally's character is allowed (see the healing test below)
+      const r = await J.ask(ev, { tokenId: id, ...extra }); assert.ok(r.error, `${ev} on ${id}`); errors.add(r.error);
+    }
     const ap = await J.ask("combat:apply", { targets: [{ tokenId: id, amount: 50 }] });
     assert.ok(ap.error, `apply on ${id}`); errors.add(ap.error);
   }
@@ -390,4 +393,58 @@ test("narration: DM only, and the AI request never holds hidden or fogged monste
   const facts = combat.narrationFacts(campaignId, { kind: "hit", attackerId: hiddenId, targetId: goblinId, action: "Greataxe" });
   assert.equal(/Orc|duke|\bAC\b|\bHP\b|hit points:/i.test(facts), false);
   assert.equal(has(combat.narrationFacts(campaignId, { kind: "hit", attackerId: samTokenId, targetId: 999999 }), "undefined"), false);
+});
+
+test("healing allies: players can heal or shield a visible player character (announced in chat), but never a monster, hidden token, fogged token or the dead; damage stays DM-only", async () => {
+  const D = await live(dm), S = await live(sam), J = await live(jo);
+  assert.equal((await J.ask("combat:heal", { tokenId: samTokenId, amount: 500 })).hp, 44); // earlier tests left her hurt; healing never passes the maximum
+  await D.ask("combat:apply", { targets: [{ tokenId: samTokenId, amount: 20, type: "" }] });
+  await D.ask("combat:heal", { tokenId: samTokenId, amount: 0 }); // (no-op: refused)
+  await pause();
+  const hp0 = tokenByName(S, "Mirabel").hp as number;
+  assert.ok(hp0 < 44);
+  // Jo heals Sam's character
+  const r = await J.ask("combat:heal", { tokenId: samTokenId, amount: 7 });
+  assert.equal(r.hp, Math.min(44, hp0 + 7));
+  const r2 = await J.ask("combat:heal", { tokenId: samTokenId, amount: 5, temp: true });
+  assert.ok(r2.temp >= 5);
+  await pause();
+  assert.ok(sharedChat(S).some((m: any) => /Jo heals Mirabel for 7 HP/.test(m.body?.text ?? "")), "chat says who healed whom");
+  assert.ok(sharedChat(S).some((m: any) => /Jo gives Mirabel \d+ temporary HP/.test(m.body?.text ?? "")));
+  assert.equal(tokenByName(S, "Mirabel").hp, Math.min(44, hp0 + 7));
+  // ...but monsters, the hidden orc, and tokens that don't exist are all refused with the same answer
+  const refusals = new Set<string>();
+  for (const id of [goblinId, dragonId, hiddenId, 999999]) {
+    for (const extra of [{}, { temp: true }]) { const x = await J.ask("combat:heal", { tokenId: id, amount: 5, ...extra }); assert.ok(x.error, `heal on ${id}`); refusals.add(x.error); }
+  }
+  assert.equal(refusals.size, 1);
+  // a player token the DM hid is also off limits, and does not give itself away
+  D.s.emit("token:update", { id: samTokenId, hidden: true });
+  await pause();
+  assert.ok((await J.ask("combat:heal", { tokenId: samTokenId, amount: 1 })).error);
+  D.s.emit("token:update", { id: samTokenId, hidden: false });
+  await pause();
+  // damage is still limited to your own character
+  assert.ok((await J.ask("combat:apply", { targets: [{ tokenId: samTokenId, amount: 5 }] })).error);
+  assert.ok((await J.ask("combat:apply", { targets: [{ tokenId: joTokenId, amount: 5 }] })).results);
+  // nobody learns monster numbers: goblin and dragon are untouched
+  assert.equal((await D.ask("combat:actor", { tokenId: dragonId })).actor.hp, (await D.ask("combat:actor", { tokenId: dragonId })).actor.maxHp);
+  // an ally monster a player controls (a token with controlled_by but no character) can't be healed by other players
+  const samId = ((await sam.get("/users")).data as any[]).find((u) => u.username === "sam").id;
+  D.s.emit("token:update", { id: dragonId, controlledBy: samId });
+  await pause();
+  assert.equal((await J.ask("combat:heal", { tokenId: dragonId, amount: 5 })).error, "You can only heal player characters you can see on the map");
+  D.s.emit("token:update", { id: dragonId, controlledBy: null });
+  await pause();
+  // a dead character can't be brought back by a player
+  const sheetId = charId;
+  await D.ask("combat:apply", { targets: [{ tokenId: samTokenId, amount: 500 }] });
+  for (let i = 0; i < 3; i++) { await S.ask("combat:death", { tokenId: samTokenId, manual: 5 }); }
+  const dead = (await D.ask("combat:actor", { tokenId: samTokenId })).actor;
+  assert.ok(dead.deathSaves?.failures >= 3, "Mirabel is dead");
+  assert.match((await J.ask("combat:heal", { tokenId: samTokenId, amount: 10 })).error, /died/);
+  assert.match((await S.ask("combat:heal", { tokenId: samTokenId, amount: 10 })).error, /died/); // not even by her own player
+  assert.ok((await D.ask("combat:heal", { tokenId: samTokenId, amount: 10 })).ok); // the DM can
+  assert.ok(sheetId);
+  close(D, S, J);
 });
