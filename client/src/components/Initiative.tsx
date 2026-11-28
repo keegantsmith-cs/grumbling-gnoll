@@ -20,19 +20,24 @@ export function InitiativePanel({ campaign, live }: { campaign: Campaign; live: 
         </>}
       </div>
       <ul className="init-list">
-        {entries.map((e, i) => (
-          <li key={e.id} className={i === turn ? "current" : ""} aria-current={i === turn ? "step" : undefined}>
+        {entries.map((e, i) => {
+          // A monster at 0 HP is skipped by "Next turn": show it greyed out (the DM can still bring it back with healing)
+          const tok = e.hidden && !dm ? undefined : tokenForEntry(e, live.map?.tokens ?? []);
+          const downed = !!tok && !tok.characterId && !tok.controlledBy && (tok.hp != null ? tok.hp <= 0 : tok.health === "down");
+          return (
+          <li key={e.id} className={`${i === turn ? "current" : ""}${downed ? " downed" : ""}`.trim()} aria-current={i === turn ? "step" : undefined}>
             {dm ? (
               <input className="score" type="number" aria-label={`Initiative for ${e.name}`} defaultValue={e.init ?? 0} onBlur={(ev) => emit({ op: "set", id: e.id, init: ev.target.value })} style={{ width: 52, padding: 2 }} />
             ) : <span className="score">{e.init ?? "?"}</span>}
             <span className="grow">
-              {e.name} {e.hidden && dm && <span className="muted">(hidden)</span>}
+              {e.name} {downed && <span className="pill bad" title="Down: skipped in the turn order. Heal it to bring it back.">☠ down · skipped</span>} {e.hidden && dm && <span className="muted">(hidden)</span>}
               <TokenStatus t={e.hidden && !dm ? undefined : tokenForEntry(e, live.map?.tokens ?? [])} />
             </span>
             {dm && <button className="small" title={e.hidden ? "Show to players" : "Hide from players"} aria-label={e.hidden ? `Show ${e.name} to players` : `Hide ${e.name} from players`} onClick={() => emit({ op: "set", id: e.id, hidden: !e.hidden })}>{e.hidden ? "🙈" : "👁"}</button>}
             {(dm || e.ownerId === status.user?.id) && dm && <button className="small danger" aria-label={`Remove ${e.name}`} title="Remove from turn order" onClick={() => emit({ op: "remove", id: e.id })}>✕</button>}
           </li>
-        ))}
+          );
+        })}
       </ul>
       {entries.length === 0 && <p className="muted">No one in the turn order yet. {dm ? "Monsters you add to the map join automatically; add anyone else below." : "Roll for your character below when the DM calls for initiative."}</p>}
       <hr />

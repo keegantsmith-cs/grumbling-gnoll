@@ -154,6 +154,13 @@ export function broadcastMap(campaignId: number) {
   broadcastInitiative(campaignId); // monsters in the fog show as "???" in the turn order until revealed
 }
 
+/** A monster at 0 HP is skipped in the turn order. Player characters (death saves) and creatures a player runs never are. */
+export function isDownedMonster(e: Row | undefined, campaignId: number): boolean {
+  if (!e?.tokenId) return false;
+  const t = tokenOnActiveMap(Number(e.tokenId), campaignId);
+  return !!t && !t.character_id && !t.controlled_by && t.hp != null && t.hp <= 0;
+}
+
 export function broadcastInitiative(campaignId: number) {
   if (!io) return;
   const c = one("SELECT initiative FROM campaigns WHERE id = ?", campaignId);
@@ -537,9 +544,21 @@ export function initRealtime(server: HttpServer) {
       } else if (p.op === "next") {
         if (state.entries.length) {
           prevEntry = state.entries[state.turn]; prevRound = state.round;
-          state.turn++;
           let newRound = false;
-          if (state.turn >= state.entries.length) { state.turn = 0; state.round++; newRound = true; }
+          // Step forward, passing over monsters at 0 HP. Every wrap past the end of the list is a new round, skipped or not.
+          // (If everyone is down, take a single plain step so this can't loop forever.)
+          const n = state.entries.length;
+          const startTurn = state.turn, startRound = state.round;
+          for (let i = 0; i < n; i++) {
+            state.turn++;
+            if (state.turn >= n) { state.turn = 0; state.round++; newRound = true; }
+            if (!isDownedMonster(state.entries[state.turn], d.campaignId)) break;
+          }
+          if (isDownedMonster(state.entries[state.turn], d.campaignId)) {
+            // Everyone is down: one plain step (no going all the way round and landing back on the same creature)
+            state.turn = startTurn + 1; state.round = startRound; newRound = false;
+            if (state.turn >= n) { state.turn = 0; state.round++; newRound = true; }
+          }
           const cur = state.entries[state.turn];
           // Hidden creatures and monsters still in the fog are never named outside the site
           const curTok = cur.tokenId ? tokenOnActiveMap(Number(cur.tokenId), d.campaignId) : null;
@@ -547,8 +566,16 @@ export function initRealtime(server: HttpServer) {
           discordTurn(d.campaignId, state.round, unseen ? null : cur.name, newRound);
         }
       } else if (p.op === "prev") {
-        if (state.turn > 0) state.turn--;
-        else if (state.round > 1) { state.round--; state.turn = Math.max(0, state.entries.length - 1); }
+        // Step back, also passing over downed monsters. Stops at the very start (round 1, first place).
+        const startTurn = state.turn, startRound = state.round;
+        for (let i = 0; i < state.entries.length; i++) {
+          if (state.turn > 0) state.turn--;
+          else if (state.round > 1) { state.round--; state.turn = Math.max(0, state.entries.length - 1); }
+          else break;
+          if (!isDownedMonster(state.entries[state.turn], d.campaignId)) break;
+        }
+        // Nobody earlier is standing: stay where we were rather than land on a downed monster
+        if (isDownedMonster(state.entries[state.turn], d.campaignId)) { state.turn = startTurn; state.round = startRound; }
       } else if (p.op === "clear") {
         if (state.entries.length) discordCombatEnd(d.campaignId);
         state.entries = []; state.turn = 0; state.round = 1;

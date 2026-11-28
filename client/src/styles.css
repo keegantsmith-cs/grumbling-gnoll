@@ -174,6 +174,7 @@ button.big { min-height: 40px; font-size: 15px; }
 .init-list li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; }
 .init-list li.current { background: var(--red-dark); box-shadow: inset 3px 0 var(--gold); }
 .init-list li.current .grow::before { content: "▶ "; color: var(--gold); }
+.init-list li.downed { opacity: 0.5; }
 .init-list .score { width: 32px; text-align: center; font-weight: 700; }
 
 /* ----- character sheet ----- */
