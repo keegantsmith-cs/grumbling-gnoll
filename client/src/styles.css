@@ -393,3 +393,16 @@ button.chip-on { border-color: var(--gold); color: var(--gold); }
 .combat-summary .hpbar-text { line-height: 18px; font-size: 13px; }
 .combat-pin .last-result > span { flex: 1 1 100%; }
 .combat-pin .last-result button.link { margin-left: auto; }
+
+/* Combat panel: keep the first actions above the fold */
+.combat-sumrow { gap: 8px; flex-wrap: nowrap; }
+.combat-summary { padding: 6px 10px; }
+.combat .roll-controls { margin: 4px 0; gap: 4px 14px; }
+.combat .seg button { min-height: 36px; }
+.combat .group-label { margin: 8px 0 4px; }
+.combat-fold-hint { font-size: 12px; font-weight: 400; margin-left: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.combat-dmg-fold > summary { gap: 0; }
+.combat-dmg-fold > .damage-box { margin-top: 6px; }
+.combat-sumrow > b { flex: 0 0 auto; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.combat-sumrow > .grow { flex: 0 1 auto; }
+.combat-sumrow .hpbar { flex: 1 1 100px; min-width: 100px; }

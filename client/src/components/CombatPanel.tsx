@@ -247,10 +247,6 @@ export function CombatPanel({ campaign, live, tokenId, setTokenId }: { campaign:
             </select>
           </div>
 
-          <div className="group-label">Damage &amp; healing</div>
-          <DamageBox attackerId={token.id} onNarrate={campaign.isDM ? narrate : undefined} ids={healthIds} names={healthIds.map(nameOf)} healIds={healIds} healNames={healIds.map(nameOf)} isDM={campaign.isDM} emit={emit} defenses={campaign.isDM} />
-
-
           {(["weapon", "spell", "action", "bonus", "reaction", "legendary"] as const).map((sec) => {
             const list = actor.actions.filter((a) => a.section === sec);
             if (!list.length) return null;
@@ -280,6 +276,11 @@ export function CombatPanel({ campaign, live, tokenId, setTokenId }: { campaign:
               </div>
             );
           })}
+
+          <details className="combat-fold combat-dmg-fold">
+            <summary>{campaign.isDM ? "Damage & healing" : "Heal & temp HP"}<span className="muted combat-fold-hint"> · {campaign.isDM ? `applies to ${healthIds.map(nameOf).join(", ") || "—"}` : `heal ${healIds.map(nameOf).join(", ") || "—"}`}</span></summary>
+            <DamageBox attackerId={token.id} onNarrate={campaign.isDM ? narrate : undefined} ids={healthIds} names={healthIds.map(nameOf)} healIds={healIds} healNames={healIds.map(nameOf)} isDM={campaign.isDM} emit={emit} defenses={campaign.isDM} />
+          </details>
 
           <details className="combat-fold">
             <summary>Checks &amp; saves</summary>
@@ -376,15 +377,12 @@ function Summary({ t, actor, isDM, emit, onDeath, onConc }: { t: Token; actor: A
   };
   return (
     <div className="combat-summary">
-      <div className="row" style={{ gap: 8 }}>
-        <b className="grow">{actor.name}</b>
-        {isDM && actor.kind === "monster"
-          ? <label className="inline" style={{ margin: 0 }} title="Armor Class (only you see a monster's AC)">🛡 AC <input type="number" key={actor.ac ?? "x"} defaultValue={actor.ac ?? ""} style={{ width: 54, padding: 2 }} onBlur={(e) => emit("combat:set", { tokenId: t.id, ac: e.target.value === "" ? null : Number(e.target.value) })} /></label>
-          : actor.ac != null && <span className="pill" title="Armor Class">🛡 AC {actor.ac}</span>}
-      </div>
-      <div className="row" style={{ gap: 8, margin: "4px 0" }}>
+      <div className="row combat-sumrow">
+        <b>{actor.name}</b>
         <HpBar t={{ ...t, hp: actor.hp, maxHp: actor.maxHp, tempHp: actor.tempHp }} />
-        {isDM && actor.kind === "monster" && <span className="muted" style={{ fontSize: 12 }}>only you see these numbers</span>}
+        {isDM && actor.kind === "monster"
+          ? <label className="inline" style={{ margin: 0 }} title="Armor Class (only you see a monster's AC and HP)">🛡 AC <input type="number" key={actor.ac ?? "x"} defaultValue={actor.ac ?? ""} style={{ width: 54, padding: 2 }} onBlur={(e) => emit("combat:set", { tokenId: t.id, ac: e.target.value === "" ? null : Number(e.target.value) })} /></label>
+          : actor.ac != null && <span className="pill" title="Armor Class">🛡 AC {actor.ac}</span>}
       </div>
 
       {down && ds && (
