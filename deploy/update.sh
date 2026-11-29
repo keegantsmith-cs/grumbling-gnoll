@@ -18,6 +18,10 @@ if ! grep -q '^PUBLIC_URL=.\+' .env && [ -f /etc/caddy/Caddyfile ]; then
   echo "PUBLIC_URL=https://$DOMAIN" >> .env
 fi
 sudo -u gnoll git pull --ff-only
+# Restart-by-itself settings and the once-a-minute "is the site alive?" check (older installs get them here)
+sed "s|__APP_DIR__|/opt/grumbling-gnoll|" deploy/grumbling-gnoll.service > /etc/systemd/system/grumbling-gnoll.service
+echo '* * * * * root /bin/bash /opt/grumbling-gnoll/deploy/healthcheck.sh' > /etc/cron.d/grumbling-gnoll-health
+systemctl daemon-reload
 sudo -u gnoll bash -c "npm ci && npm run build"
 systemctl restart grumbling-gnoll
 echo "Updated and restarted."

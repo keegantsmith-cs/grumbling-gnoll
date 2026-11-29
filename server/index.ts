@@ -11,6 +11,11 @@ if (fs.existsSync(envFile)) {
   }
 }
 
+// One unexpected mistake must not take the table down for everybody: write it to the log and keep running.
+// (If the whole process ever does die, the service restarts it within seconds.)
+process.on("uncaughtException", (err) => console.error("Unexpected error (the site kept running):", err));
+process.on("unhandledRejection", (err) => console.error("Unexpected error (the site kept running):", err));
+
 const express = (await import("express")).default;
 const cookieParser = (await import("cookie-parser")).default;
 const { UPLOAD_DIR } = await import("./db.ts");
@@ -37,6 +42,7 @@ app.use(attachUser);
 const { rememberOrigin } = await import("./discord.ts");
 app.use((req, _res, next) => { if (req.user) rememberOrigin(`${req.protocol}://${req.get("host")}`); next(); });
 
+app.get("/api/health", (_req, res) => res.json({ ok: true }));
 app.use("/api", authRoutes, campaignRoutes, characterRoutes, mapRoutes, compendiumRoutes, aiRoutes, adventureRoutes, srdRoutes, recapRoutes, statsRoutes);
 app.use("/api", (_req, res) => res.status(404).json({ error: "Not found" }));
 

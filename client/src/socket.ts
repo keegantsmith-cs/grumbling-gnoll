@@ -39,7 +39,8 @@ export function useCampaignSocket(campaignId: number, onToast: (m: string) => vo
     setSocket(s);
     s.on("connect", () => { setConnected(true); s.emit("join", campaignId); });
     s.on("disconnect", () => setConnected(false));
-    s.on("connect_error", (e) => toastRef.current(e.message));
+    // While the site restarts the browser keeps retrying by itself; the "reconnecting" light shows it, so no scary technical message
+    s.on("connect_error", (e) => { if (e.message === "Please log in") toastRef.current(e.message); });
     s.on("map", setMap);
     s.on("token:moved", (p: { id: number; x: number; y: number }) =>
       setMap((m) => (m ? { ...m, tokens: m.tokens.map((t) => (t.id === p.id ? { ...t, x: p.x, y: p.y } : t)) } : m)));

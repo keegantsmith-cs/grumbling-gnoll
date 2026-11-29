@@ -61,21 +61,8 @@ echo "==> Installing and building (takes a minute)"
 sudo -u gnoll bash -c "cd $APP_DIR && npm ci && npm run build"
 
 echo "==> Starting the app as a service"
-cat > /etc/systemd/system/grumbling-gnoll.service <<UNIT
-[Unit]
-Description=The Grumbling Gnoll virtual tabletop
-After=network.target
-
-[Service]
-User=gnoll
-WorkingDirectory=$APP_DIR
-ExecStart=/usr/bin/npm start
-Restart=always
-Environment=NODE_ENV=production
-
-[Install]
-WantedBy=multi-user.target
-UNIT
+sed "s|__APP_DIR__|$APP_DIR|" "$APP_DIR/deploy/grumbling-gnoll.service" > /etc/systemd/system/grumbling-gnoll.service
+echo '* * * * * root /bin/bash '"$APP_DIR"'/deploy/healthcheck.sh' > /etc/cron.d/grumbling-gnoll-health
 systemctl daemon-reload
 systemctl enable --now grumbling-gnoll
 

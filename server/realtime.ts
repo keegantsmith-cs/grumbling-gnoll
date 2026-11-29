@@ -3,6 +3,7 @@ import type { Server as HttpServer } from "node:http";
 import { Server, type Socket } from "socket.io";
 import { all, one, parseJSON, run, type Row } from "./db.ts";
 import { COOKIE, campaignRole, userFromToken } from "./auth.ts";
+import { serverTroubleMessage } from "./trouble.ts";
 import { describeRoll, diceList, rollDice } from "../shared/dice.ts";
 import { derive, normalizeCharacter } from "../shared/character.ts";
 import { discordChat, discordCombatEnd, discordTurn } from "./discord.ts";
@@ -280,6 +281,16 @@ export function initRealtime(server: HttpServer) {
 
   io.on("connection", (socket) => {
     const d = socket.data as SocketData;
+
+    // A mistake inside one handler must never take the whole site down for everyone: log it and tell this person kindly.
+    const rawOn = socket.on.bind(socket) as (ev: string, fn: (...a: unknown[]) => unknown) => unknown;
+    const report = (e: unknown) => {
+      console.error(e);
+      socket.emit("toast", serverTroubleMessage(e)?.message ?? "Something went wrong. Please try again.");
+    };
+    (socket as unknown as { on: typeof rawOn }).on = (ev, fn) => rawOn(ev, (...args: unknown[]) => {
+      try { const r = fn(...args); if (r && typeof (r as Promise<unknown>).catch === "function") (r as Promise<unknown>).catch(report); } catch (e) { report(e); }
+    });
 
     socket.on("join", (campaignId: number) => {
       const role = campaignRole(Number(campaignId), d.user.id);

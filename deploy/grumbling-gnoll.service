@@ -1,0 +1,19 @@
+[Unit]
+Description=The Grumbling Gnoll virtual tabletop
+After=network.target
+# Never give up restarting, even after several crashes in a row
+StartLimitIntervalSec=0
+
+[Service]
+User=gnoll
+WorkingDirectory=__APP_DIR__
+ExecStart=/usr/bin/npm start
+# If the site stops for any reason, start it again 3 seconds later
+Restart=always
+RestartSec=3
+Environment=NODE_ENV=production
+# On a small server, restart the site cleanly instead of letting it slow the whole machine down
+Environment=NODE_OPTIONS=--max-old-space-size=512
+
+[Install]
+WantedBy=multi-user.target

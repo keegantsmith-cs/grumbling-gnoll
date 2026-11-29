@@ -12,10 +12,21 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
     init.body = JSON.stringify(body);
     (init.headers as Record<string, string>)["content-type"] = "application/json";
   }
-  const res = await fetch(url, init);
+  let res: Response;
+  try {
+    res = await fetch(url, init);
+  } catch {
+    // No answer at all: the person's internet dropped, or the site is restarting
+    throw new ApiError(0, "Can't reach the site right now. Check your internet connection; if the site is restarting, try again in a moment.");
+  }
   const type = res.headers.get("content-type") ?? "";
-  const data = type.includes("json") ? await res.json() : await res.text();
-  if (!res.ok) throw new ApiError(res.status, (data && (data as any).error) || `Request failed (${res.status})`);
+  let data: unknown = null;
+  try { data = type.includes("json") ? await res.json() : await res.text(); } catch { /* an empty or cut-off answer */ }
+  if (!res.ok) {
+    const fromServer = data && typeof data === "object" ? (data as { error?: string }).error : "";
+    const restarting = [502, 503, 504].includes(res.status) && !fromServer;
+    throw new ApiError(res.status, fromServer || (restarting ? "The site is restarting or busy. Try again in a moment." : `Request failed (${res.status})`));
+  }
   return data as T;
 }
 

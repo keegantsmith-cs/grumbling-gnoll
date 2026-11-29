@@ -5,6 +5,7 @@ import fs from "node:fs";
 import { all, one, parseJSON, dmNotesText } from "./db.ts";
 import { UPLOAD_DIR } from "./db.ts";
 import { campaignRole } from "./auth.ts";
+import { serverTroubleMessage } from "./trouble.ts";
 import type { CampaignContext } from "./ai.ts";
 import { classSummary, derive, normalizeCharacter, type RulesVersion } from "../shared/character.ts";
 
@@ -77,7 +78,9 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
   if (err instanceof multer.MulterError) return res.status(400).json({ error: err.message });
   if (err && typeof err === "object" && err.constructor?.name === "AIError") return res.status(502).json({ error: (err as Error).message });
   console.error(err);
-  res.status(500).json({ error: "Something went wrong on the server" });
+  const trouble = serverTroubleMessage(err);
+  if (trouble) return res.status(trouble.status).json({ error: trouble.message });
+  res.status(500).json({ error: "Something went wrong on the server. Please try again; if it keeps happening, tell the DM." });
 }
 
 const SAFE_EXT: Record<string, string> = { "image/png": ".png", "image/jpeg": ".jpg", "image/jpg": ".jpg", "image/webp": ".webp", "image/gif": ".gif", "application/pdf": ".pdf" };

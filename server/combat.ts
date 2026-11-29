@@ -3,6 +3,7 @@
 // so players can't fake bonuses and DM-only numbers (monster AC, HP, actions) never leave the server.
 import type { Socket } from "socket.io";
 import { campaignRole } from "./auth.ts";
+import { serverTroubleMessage } from "./trouble.ts";
 import { all, one, parseJSON, run, type Row } from "./db.ts";
 import { describeRoll, diceList, rollDice, type DieGroup, type RolledDie, type RollResult } from "../shared/dice.ts";
 import { broadcastMap, canSee, chatOut, dmIdOf, eachSocket, fogOf, notify, postChat, tokenOnActiveMap, tokenVisible, type SocketData } from "./realtime.ts";
@@ -218,7 +219,7 @@ export function registerCombat(socket: Socket) {
   const d = socket.data as SocketData;
   const guard = (ack: unknown, fn: () => unknown) => {
     const reply = typeof ack === "function" ? (ack as (r: unknown) => void) : () => {};
-    try { reply(fn()); } catch (e) { reply({ error: (e as Error).message || "That didn't work" }); }
+    try { reply(fn()); } catch (e) { const trouble = serverTroubleMessage(e); if (trouble) console.error(e); reply({ error: trouble?.message ?? ((e as Error).message || "That didn't work") }); }
   };
   /** The token a request is about, if this person is allowed to act on it. */
   const mine = (p: any): Row => {

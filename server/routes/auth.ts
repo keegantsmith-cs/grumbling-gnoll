@@ -15,7 +15,7 @@ authRoutes.get("/status", (req, res) => {
 
 authRoutes.post("/register", (req, res) => {
   const { username, displayName, password, inviteCode } = req.body ?? {};
-  checkLimit(`register:${req.ip}`, 10, 3600e3);
+  checkLimit(`register:${req.ip}`, 25, 3600e3);
   hit(`register:${req.ip}`);
   if (typeof username !== "string" || !/^[a-zA-Z0-9_.-]{3,30}$/.test(username))
     throw new HttpError(400, "Username must be 3-30 letters, numbers, dots, dashes or underscores");

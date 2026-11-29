@@ -94,10 +94,20 @@ function fallbackParams(model: string) {
 function friendlyError(err: unknown): never {
   if (err instanceof AIError) throw err;
   if (err instanceof Anthropic.AuthenticationError) throw new AIError("The Anthropic API key was rejected. Check ANTHROPIC_API_KEY.");
+  if (err instanceof Anthropic.PermissionDeniedError) throw new AIError("The Anthropic account isn't allowed to do that. Check the API key's permissions.");
   if (err instanceof Anthropic.RateLimitError) throw new AIError("The AI is busy (rate limited). Try again in a minute.");
-  if (err instanceof Anthropic.BadRequestError) throw new AIError(`The AI request was rejected: ${err.message}`);
-  if (err instanceof Anthropic.APIError) throw new AIError(`AI service error (${err.status}). Try again shortly.`);
+  // A timeout or a lost connection is an APIError too, so check these before the general case
+  if (err instanceof Anthropic.APIConnectionTimeoutError) throw new AIError("The AI took too long to answer. Try again in a moment.");
   if (err instanceof Anthropic.APIConnectionError) throw new AIError("Couldn't reach the AI service. Check the server's internet connection.");
+  if (err instanceof Anthropic.BadRequestError) {
+    if (/credit balance|billing/i.test(err.message)) throw new AIError("The Anthropic account is out of credit. Add credit at console.anthropic.com, then try again.");
+    throw new AIError(`The AI request was rejected: ${err.message}`);
+  }
+  if (err instanceof Anthropic.APIError) {
+    if (err.status === 402) throw new AIError("The Anthropic account is out of credit. Add credit at console.anthropic.com, then try again.");
+    if (err.status === 529 || err.status === 503) throw new AIError("The AI service is overloaded right now. Try again in a minute.");
+    throw new AIError(`AI service error${err.status ? ` (${err.status})` : ""}. Try again shortly.`);
+  }
   throw err;
 }
 

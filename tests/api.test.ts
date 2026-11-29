@@ -409,6 +409,7 @@ test("dice and whispers: DM rolls, secret rolls and whispers only reach the righ
 
 test("initiative: hidden monsters show as ??? with nothing that gives them away", async () => {
   const D = await live(dm), S = await live(sam);
+  await freshTurnOrder(D);
   D.s.emit("initiative", { op: "add", name: "Lurking Ghoul", init: 17, dex: 2, hidden: true, tokenId: hiddenTokenId });
   S.s.emit("initiative", { op: "add", name: "Mirabel", init: 12, dex: 1 });
   await waitFor(() => (S.last("initiative")?.entries.length ?? 0) === 2);
@@ -522,8 +523,19 @@ test("hit points never go below 0, on the sheet or on the map", async () => {
   D.s.close();
 });
 
+/** Start a test from an empty turn order. Messages from earlier tests can still be arriving on a slow machine, so clear until it stays empty. */
+async function freshTurnOrder(D: Awaited<ReturnType<typeof live>>) {
+  for (let i = 0; i < 5; i++) {
+    D.s.emit("initiative", { op: "clear" });
+    await pause(150);
+    if ((D.last("initiative")?.entries.length ?? 0) === 0) return;
+  }
+  throw new Error("the turn order would not clear");
+}
+
 test("showing a hidden monster on the map shows it in the turn order too (and hiding hides it)", async () => {
   const D = await live(dm), S = await live(sam);
+  await freshTurnOrder(D);
   D.s.emit("initiative", { op: "add", name: "Lurking Ghoul", init: 15, hidden: true, tokenId: hiddenTokenId });
   await waitFor(() => (S.last("initiative")?.entries.length ?? 0) === 1);
   assert.equal(S.last("initiative").entries[0].name, "???");
@@ -716,6 +728,7 @@ test("initiative: monsters standing in the fog show as ??? until the DM reveals 
   const mid = (await dm.post(`/campaigns/${campaignId}/maps/generate`, { cols: 30, rows: 24, seed: 4, rooms: 8, theme: "stone", name: "Fog Initiative" })).data.id;
   assert.equal((await dm.post(`/campaigns/${campaignId}/active-map`, { mapId: mid })).status, 200);
   const D = await live(dm), S = await live(sam);
+  await freshTurnOrder(D);
   D.s.emit("token:add", { name: "Fog Goblin", x: 100, y: 100 });
   await waitFor(() => has(D.last("map"), "Fog Goblin"));
   const tid = D.last("map").tokens.find((t: any) => t.name === "Fog Goblin").id;
