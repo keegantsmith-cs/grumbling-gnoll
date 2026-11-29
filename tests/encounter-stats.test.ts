@@ -235,3 +235,21 @@ test("a monster handed to a player keeps its AC hidden from players (the control
   assert.equal(a.ac, null);
   for (const x of [D, S, J]) x.s.close();
 });
+
+test("a monster handed to a player: only that player sees its exact HP, other players see healthy / bloodied / near death", async () => {
+  const D = await live(dm), S = await live(sam), J = await live(jo);
+  await waitFor(() => D.last("map") && S.last("map") && J.last("map"));
+  const samUser = (await sam.get("/status")).data.user.id;
+  D.s.emit("token:update", { id: goblinId, controlledBy: samUser, hp: 3, maxHp: 20 });
+  await waitFor(() => tokenByName(J, "Goblin")?.health === "near death");
+  const mine = tokenByName(S, "Goblin"), other = tokenByName(J, "Goblin");
+  assert.equal(mine.hp, 3, "the player running it sees its exact HP");
+  assert.equal(mine.maxHp, 20);
+  assert.equal(other.hp ?? null, null, "other players don't get the number");
+  assert.equal(other.maxHp ?? null, null);
+  assert.equal(other.health, "near death");
+  assert.equal(JSON.stringify(other).includes('"hp":3'), false);
+  assert.deepEqual(other.meta ?? {}, {}, "nor its attack names");
+  D.s.emit("token:update", { id: goblinId, controlledBy: null });
+  for (const x of [D, S, J]) x.s.close();
+});

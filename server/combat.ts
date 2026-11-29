@@ -79,8 +79,9 @@ export function buildActor(t: Row): Actor {
 }
 
 /** What anyone at the table may know about a token's health: numbers for player characters, a rough word for monsters. */
-export function publicHealth(t: Row, isDM: boolean) {
-  const monster = !t.character_id && !t.controlled_by;
+export function publicHealth(t: Row, isDM: boolean, viewerId?: number) {
+  // A monster handed to a player is "theirs" only for that player; other players see it like any monster
+  const monster = !t.character_id && (!t.controlled_by || t.controlled_by !== viewerId);
   const sheet = t.character_id ? loadSheet(t.character_id) : null;
   const hp: number | null = sheet ? sheet.data.hp.current : t.hp;
   const max: number | null = sheet ? sheet.dv.maxHp : t.max_hp;

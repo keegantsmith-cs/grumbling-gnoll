@@ -72,7 +72,7 @@ export function tokenVisible(t: Row, isDM: boolean, fog: { enabled: boolean; sha
   return pointRevealed(fog.shapes, t.x, t.y);
 }
 
-export function mapPayload(mapId: number | null, isDM: boolean) {
+export function mapPayload(mapId: number | null, isDM: boolean, viewerId?: number) {
   if (!mapId) return null;
   const m = one("SELECT * FROM maps WHERE id = ?", mapId);
   if (!m) return null;
@@ -101,14 +101,15 @@ export function mapPayload(mapId: number | null, isDM: boolean) {
     // Points of interest: the DM sees everything; players only see revealed markers, without the DM's notes
     pois: parseJSON<Row[]>(m.pois, []).filter((p) => isDM || p.revealed).map((p) => (isDM ? p : { id: p.id, kind: p.kind, label: p.label, title: p.title, x: p.x, y: p.y, revealed: true })),
     enrichment: isDM ? parseJSON(m.enrichment, {}) : undefined,
-    tokens: tokens.map((t) => tokenOut(t, isDM)),
+    tokens: tokens.map((t) => tokenOut(t, isDM, viewerId)),
   };
 }
 
-function tokenOut(t: Row, isDM: boolean) {
+function tokenOut(t: Row, isDM: boolean, viewerId?: number) {
   // Monster HP is DM-only: players just see when a monster is down (0 HP), never its numbers or health bar.
-  // Player characters (and tokens the DM hands to a player) keep their HP visible to everyone.
-  const monster = !t.character_id && !t.controlled_by;
+  // Player characters keep their HP visible to everyone. A monster the DM hands to a player shows its exact
+  // numbers only to that player; everyone else gets the rough word (healthy / bloodied / near death).
+  const monster = !t.character_id && (!t.controlled_by || t.controlled_by !== viewerId);
   const hideHp = !isDM && monster;
   return {
     id: t.id,
@@ -124,7 +125,7 @@ function tokenOut(t: Row, isDM: boolean) {
     hp: hideHp ? (t.hp != null && t.hp <= 0 ? 0 : null) : t.hp,
     maxHp: hideHp ? null : t.max_hp,
     conditions: t.conditions,
-    ...publicHealth(t, isDM),
+    ...publicHealth(t, isDM, viewerId),
     rings: parseJSON(t.rings, []),
     // A monster's movement and attack names come from its stat block: only the DM gets them
     meta: hideHp ? {} : parseJSON(t.meta, {}),
@@ -151,7 +152,7 @@ export function eachSocket(campaignId: number, fn: (s: Socket, data: SocketData)
 export function broadcastMap(campaignId: number) {
   if (!io) return;
   const c = one("SELECT active_map_id FROM campaigns WHERE id = ?", campaignId);
-  eachSocket(campaignId, (s, d) => s.emit("map", mapPayload(c?.active_map_id ?? null, !!d.isDM)));
+  eachSocket(campaignId, (s, d) => s.emit("map", mapPayload(c?.active_map_id ?? null, !!d.isDM, d.user.id)));
   broadcastInitiative(campaignId); // monsters in the fog show as "???" in the turn order until revealed
 }
 
@@ -288,7 +289,7 @@ export function initRealtime(server: HttpServer) {
       d.isDM = role === "dm";
       socket.join(room(d.campaignId));
       const c = one("SELECT active_map_id, initiative FROM campaigns WHERE id = ?", d.campaignId)!;
-      socket.emit("map", mapPayload(c.active_map_id, d.isDM));
+      socket.emit("map", mapPayload(c.active_map_id, d.isDM, d.user.id));
       socket.emit("initiative", initiativeFor(parseJSON(c.initiative, { round: 1, turn: 0, entries: [] }), d.isDM, d.campaignId));
       const history = all(
         "SELECT c.*, u.display_name AS name FROM chat c LEFT JOIN users u ON u.id = c.user_id WHERE c.campaign_id = ? ORDER BY c.id DESC LIMIT 150",
@@ -356,7 +357,7 @@ export function initRealtime(server: HttpServer) {
         if (before && now) s.emit("token:moved", moved);
         // Walked out of the fog: this player's browser has never heard of the token, so send the fresh map.
         // Walked into the fog: send the fresh map so the token disappears.
-        else if (before !== now && t.map_id === activeMap) { s.emit("map", mapPayload(t.map_id, false)); needInit = true; }
+        else if (before !== now && t.map_id === activeMap) { s.emit("map", mapPayload(t.map_id, false, sd.user.id)); needInit = true; }
       });
       if (needInit) broadcastInitiative(d.campaignId);
     });
