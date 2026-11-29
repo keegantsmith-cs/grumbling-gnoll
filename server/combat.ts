@@ -443,7 +443,7 @@ function healToken(cid: number, t: Row, amount: number, by: string | null = null
   writeHealth(t, { hp: h.hp, ...(h.deathSaves ? { deathSaves: h.deathSaves } : {}) });
   if (h.revived) { removeCondition(t, "Unconscious"); removeCondition(t, "Dead"); }
   recordStat(cid, { kind: "heal", actor: healer, target: t, amount: h.hp - (a.hp ?? 0) });
-  postChat(cid, null, "text", { text: `💚 ${by ? `${by} heals ${t.name} for` : `${t.name} regains`} ${h.hp - (a.hp ?? 0)} HP${a.kind === "character" || !hiddenFromPlayers(t) ? ` (HP ${h.hp}/${max})` : ""}${h.revived ? " and is back on their feet" : ""}.` }, hiddenFromPlayers(t) ? dmIdOf(cid) : null);
+  postChat(cid, null, "text", { text: `💚 ${by ? `${by} heals ${t.name} for` : `${t.name} regains`} ${h.hp - (a.hp ?? 0)} HP${a.kind === "character" ? ` (HP ${h.hp}/${max})` : ""}${h.revived ? " and is back on their feet" : ""}.` }, a.kind !== "character" || t.hidden ? dmIdOf(cid) : null);
   return { hp: h.hp, max };
 }
 
@@ -454,7 +454,7 @@ function giveTempHp(cid: number, t: Row, amount: number, by: string | null = nul
   const temp = gainTempHp(a.tempHp, n);
   writeHealth(t, { temp });
   recordStat(cid, { kind: "temp", actor: healer, target: t, amount: temp - a.tempHp });
-  postChat(cid, null, "text", { text: `🛡 ${by ? `${by} gives ${t.name}` : `${t.name} has`} ${temp} temporary HP${temp === a.tempHp ? " (they don't stack: the higher number is kept)" : ""}.` }, hiddenFromPlayers(t) ? dmIdOf(cid) : null);
+  postChat(cid, null, "text", { text: `🛡 ${by ? `${by} gives ${t.name}` : `${t.name} has`} ${temp} temporary HP${temp === a.tempHp ? " (they don't stack: the higher number is kept)" : ""}.` }, a.kind !== "character" || t.hidden ? dmIdOf(cid) : null);
   return { temp };
 }
 
@@ -655,7 +655,8 @@ function handleRoll(d: SocketData, p: any) {
         const r = rollD20(ta.saves[a.save!.ability], "normal", typeof manualSaves === "object" && Object.prototype.hasOwnProperty.call(manualSaves, String(x.id)) ? typedIn : undefined);
         const success = r.total >= a.save!.dc;
         // A monster's save bonus must not leak: its dice and total are only shown when the DM rolled it for the DM's eyes
-        const monster = !x.character_id && !x.controlled_by;
+        // (a monster handed to a player counts too: its save bonus is stat-block data the other players don't get)
+        const monster = !x.character_id;
         return { id: x.id, name: x.name, natural: r.natural, total: r.total, success, typed: r.typed, monster };
       });
       const showNumbers = d.isDM && whisper != null;

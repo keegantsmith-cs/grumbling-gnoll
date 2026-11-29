@@ -134,12 +134,13 @@ export function summarize(enc: Row, forPlayers: boolean): EncounterSummary {
         // Players see damage to their own side as dealt (it was announced to everyone); damage to monsters as rolled
         const shown = forPlayers && e.target_side !== "pc" ? e.raw : e.amount;
         if (a) { a.dealt += shown; if (shown > a.biggestHit) { a.biggestHit = shown; a.biggestHitWith = e.action ?? ""; } }
-        if (t) t.taken += e.amount;
+        // A creature the DM handed to a player is shown to other players only as a rough health word, so its HP lost stays out
+        if (t && !(forPlayers && t.side === "ally")) t.taken += e.amount;
         break;
       }
       case "heal":
         if (a) a.healed += e.amount;
-        if (t) t.healingReceived += e.amount;
+        if (t && !(forPlayers && t.side === "ally")) t.healingReceived += e.amount;
         break;
       case "temp":
         if (a) a.tempGiven += e.amount;
