@@ -143,3 +143,15 @@ test("turn order: a monster left on a map that is no longer showing is not named
   D.s.emit("initiative", { op: "clear" });
   for (const l of [D, S, J]) l.s.close();
 });
+
+test("compendium: the DM's 'conversion notes' on a shared monster or item never reach players (list, lookup or search)", async () => {
+  await dm.post(`/campaigns/${campaignId}/compendium`, { kind: "monster", name: "Crypt Warden", playerVisible: true, data: { name: "Crypt Warden", armor_class: 15, hit_points: 45, actions: [], conversion_notes: "NOTE-FOR-DM-ONLY weak to fire" } });
+  await dm.post(`/campaigns/${campaignId}/compendium`, { kind: "item", name: "Ember Flask", playerVisible: true, data: { name: "Ember Flask", description: "A warm flask.", conversion_notes: "NOTE-FOR-DM-ONLY cursed" } });
+  for (const url of [`/campaigns/${campaignId}/compendium`, `/campaigns/${campaignId}/compendium/lookup?kind=monster&name=Crypt%20Warden`, `/campaigns/${campaignId}/compendium/lookup?kind=item&name=Ember%20Flask`, `/campaigns/${campaignId}/compendium/search?kind=monster,item&q=ember`]) {
+    const r = await sam.get(url);
+    assert.equal(r.status, 200);
+    assert.equal(has(r.data, "NOTE-FOR-DM-ONLY"), false, `${url} leaked the notes`);
+    assert.ok(has(r.data, "Warden") || has(r.data, "Ember"), `${url} still returns the entry`);
+  }
+  assert.ok(has((await dm.get(`/campaigns/${campaignId}/compendium`)).data, "NOTE-FOR-DM-ONLY"), "the DM still sees their own notes");
+});

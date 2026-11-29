@@ -29,10 +29,14 @@ const entryOut = (e: any) => ({
 });
 
 /** What a viewer may see of an entry: NPC stat blocks and stat references stay with the DM. */
-function forViewer<T extends { kind: string; data: Record<string, any> }>(e: T, isDM: boolean): T {
-  if (isDM || e.kind !== "npc") return e;
-  const { statblock: _s, statReference: _r, ...data } = e.data;
-  return { ...e, data };
+function forViewer<T extends { kind: string; status?: string; data: Record<string, any> }>(e: T, isDM: boolean): T {
+  if (isDM) return e;
+  let data = e.data;
+  // "Conversion notes (for you)" are the DM's judgement-call notes: players never get them on shared entries
+  // (a player's own pending draft keeps them, because the draft screen shows them to its author)
+  if (e.status !== "draft" && "conversion_notes" in data) { const { conversion_notes: _c, ...rest } = data; data = rest; }
+  if (e.kind === "npc") { const { statblock: _s, statReference: _r, ...rest } = data; data = rest; }
+  return data === e.data ? e : { ...e, data };
 }
 
 compendiumRoutes.get("/campaigns/:id/compendium", (req, res) => {
