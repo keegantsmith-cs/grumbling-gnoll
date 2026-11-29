@@ -38,7 +38,7 @@ export function TableView({ campaign, live }: { campaign: Campaign; live: Campai
   const map = live.map;
   const { status } = useStatus();
   const owned = useOwnedCharacterIds(campaign.id, status.user!.id);
-  // When the turn moves on, the combat panel jumps to whoever's turn it is (if it's yours, or you're the DM)
+  // When the turn moves on, the combat panel follows whoever's turn it is (if it's yours, or you're the DM). Only players are switched to the Combat tab; the DM stays on whatever tab they were using (e.g. Initiative) so Next turn can be pressed repeatedly
   const { turn, entries, round } = live.initiative;
   const turnKey = `${round}:${turn}:${entries[turn]?.id ?? ""}`;
   useEffect(() => {
@@ -48,7 +48,7 @@ export function TableView({ campaign, live }: { campaign: Campaign; live: Campai
     const mineToken = campaign.isDM || t.controlledBy === status.user!.id || (t.characterId != null && owned.has(t.characterId));
     if (!mineToken) return;
     setCombatToken(t.id);
-    setSide("combat");
+    if (!campaign.isDM) setSide("combat");
   }, [turnKey]);
   return (
     <div className="table-layout">
