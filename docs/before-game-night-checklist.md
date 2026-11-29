@@ -41,11 +41,11 @@ bash /opt/grumbling-gnoll/deploy/backup.sh
 ```
 
 ## 6. Players
-- [ ] Make an invite in **Account → Invites** for your campaign (set how many people can use it) and send the link to each player.
+- [ ] On the **Home** page, under "Invite players", press "Invite by email" (or make a plain invite code and press "Copy link") and send it to each player. Invites made for a campaign add the player to it automatically.
 - [ ] Ask each player to sign up, make a character, and send it for approval **before** the session. Approve them in the Approvals tab.
 - [ ] Check each player can log in on the device they'll actually use (laptop, tablet, phone).
 - [ ] Tell players: roll by clicking dice or numbers on their sheet; whispers are private; the DM sees the fog, they don't.
-- [ ] Decide house rules in campaign settings (2014 or 2024 rules, monster HP hidden).
+- [ ] Check the campaign's **Settings** shows the rules you want (5e 2014 or 2024). Monster HP is always hidden from players.
 
 ## 7. Day of the game
 - [ ] Open the table 30 minutes early, load your map, check fog, and add tokens.
