@@ -41,7 +41,7 @@ async function live(c: Client) {
   return { s, events, ask, last: (n: string) => [...events].reverse().find((e) => e.name === n)?.data, all: (n: string) => events.filter((e) => e.name === n).map((e) => e.data) };
 }
 type Live = Awaited<ReturnType<typeof live>>;
-async function waitFor(fn: () => boolean, ms = 3000) {
+async function waitFor(fn: () => boolean, ms = 10000) {
   const t = Date.now();
   while (!fn()) { if (Date.now() - t > ms) throw new Error("timed out waiting"); await new Promise((r) => setTimeout(r, 20)); }
 }

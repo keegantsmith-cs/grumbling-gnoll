@@ -175,11 +175,14 @@ export function broadcastInitiative(campaignId: number) {
 function initiativeFor(state: { round: number; turn: number; entries: Row[] }, isDM: boolean, campaignId?: number) {
   if (isDM) return state;
   const activeMap = campaignId ? one("SELECT active_map_id FROM campaigns WHERE id = ?", campaignId)?.active_map_id : null;
-  const fog = activeMap ? fogOf(activeMap) : null;
+  const fog = fogOf(activeMap ?? 0);
   const inFog = (e: Row) => {
-    if (!fog || !e.tokenId) return false;
-    const t = one("SELECT * FROM tokens WHERE id = ? AND map_id = ?", e.tokenId, activeMap);
-    return !!t && !tokenVisible(t, false, fog);
+    if (!e.tokenId) return false;
+    const t = one("SELECT * FROM tokens WHERE id = ?", e.tokenId);
+    if (!t) return false;
+    // A monster left on a map that isn't showing any more can't be seen by anyone either
+    if (t.map_id !== activeMap) return !t.character_id && !t.controlled_by;
+    return !tokenVisible(t, false, fog);
   };
   return { ...state, entries: state.entries.map((e) => (e.hidden || inFog(e) ? { id: e.id, name: "???", init: null, hidden: true } : e)) };
 }
