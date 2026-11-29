@@ -2,7 +2,7 @@ import { useState } from "react";
 import { api } from "../api";
 import { useLoad, useStatus } from "../hooks";
 import { AISettings } from "../components/AISettings";
-import { DICE_STYLES, DiePreview, announceRoll, DiceTray } from "../components/DiceTray";
+import { DICE_STYLES, DiePreview, announceRoll, DiceTray, diceSettings } from "../components/DiceTray";
 
 export function Account() {
   const { status, toast } = useStatus();
@@ -56,6 +56,8 @@ export function Account() {
 function DiceBag() {
   const { status, refresh, toast } = useStatus();
   const [style, setStyle] = useState(status.user?.dice_style ?? "ruby");
+  const [real, setReal] = useState(diceSettings.realistic);
+  const tryRoll = (value: number) => announceRoll({ name: status.user!.display_name, body: { expression: "1d20", label: value === 20 ? "Testing a natural 20" : value === 1 ? "Testing a natural 1" : "Test roll", total: value, style, crit: value === 20 ? "success" : value === 1 ? "fail" : undefined, dice: [{ sides: 20, value, kept: true }] } });
   const pick = async (k: string) => {
     setStyle(k);
     try { await api.post("/me/dice", { style: k }); refresh(); } catch (e) { toast((e as Error).message); }
@@ -67,6 +69,14 @@ function DiceBag() {
       <DiceTray />
       <h2>🎲 Your dice</h2>
       <p className="muted">Pick the dice you roll with. Everyone at the table sees your rolls in this style.</p>
+      <div className="row" style={{ flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
+        <label className="inline" style={{ margin: 0 }} title="Turn off on an older or slow device; you'll get flat dice instead">
+          <input type="checkbox" checked={real} onChange={(e) => { diceSettings.realistic = e.target.checked; setReal(e.target.checked); }} /> Real 3D dice with physics (on this device)
+        </label>
+        <button type="button" className="small" onClick={() => tryRoll(2 + Math.floor(Math.random() * 18))}>🎲 Test roll</button>
+        <button type="button" className="small" onClick={() => tryRoll(20)}>✨ Try a natural 20</button>
+        <button type="button" className="small" onClick={() => tryRoll(1)}>💀 Try a natural 1</button>
+      </div>
       <div className="row" role="group" aria-label="Dice styles">
         {Object.entries(DICE_STYLES).map(([k, s]) => (
           <button key={k} type="button" aria-pressed={style === k} className={style === k ? "active" : ""} onClick={() => pick(k)} style={{ display: "flex", flexDirection: "column", alignItems: "center", padding: 6, minWidth: 92 }}>
