@@ -448,3 +448,38 @@ test("healing allies: players can heal or shield a visible player character (ann
   assert.ok(sheetId);
   close(D, S, J);
 });
+
+test("healing allies: a DM's NPC character sheet and a sheet from another campaign can't be healed by players (the DM still can)", async () => {
+  const D = await live(dm), J = await live(jo);
+  const sheet = (name: string) => ({
+    name, hp: { max: 20, current: 5, temp: 0 }, classes: [{ name: "Commoner", subclass: "", level: 1 }], abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, saveProficiencies: [],
+    attacks: [], inventory: [],
+  });
+  const npcChar = (await dm.post("/characters", { campaignId, data: sheet("Barkeep") })).data.id; // owned by the DM: an NPC, not a player's character
+  const eveChar = (await stranger.post("/characters", { campaignId: eveCampaignId, data: sheet("Outsider") })).data.id; // belongs to a different campaign
+  assert.ok(npcChar && eveChar);
+  for (const a of (await dm.get(`/campaigns/${campaignId}/approvals`)).data) await dm.post(`/changes/${a.id}/approve`, {});
+  D.s.emit("token:add", { name: "Barkeep", x: 300, y: 300, characterId: npcChar });
+  D.s.emit("token:add", { name: "Outsider", x: 340, y: 300, characterId: eveChar });
+  await waitFor(() => !!tokenByName(D, "Barkeep") && !!tokenByName(D, "Outsider"));
+  const npcId = tokenByName(D, "Barkeep").id, outsiderId = tokenByName(D, "Outsider").id;
+  await pause();
+  const refusals = new Set<string>();
+  for (const id of [npcId, outsiderId, 999999]) {
+    for (const extra of [{}, { temp: true }]) {
+      const x = await J.ask("combat:heal", { tokenId: id, amount: 5, ...extra });
+      assert.ok(x.error, `heal on ${id}`);
+      refusals.add(x.error);
+    }
+  }
+  assert.equal(refusals.size, 1, "same answer as for a token that doesn't exist");
+  // nothing changed on either sheet
+  for (const id of [npcChar, eveChar]) {
+    const hp = (await dm.get(`/characters/${id}`)).data?.data?.hp ?? (await dm.get(`/characters/${id}`)).data?.hp;
+    assert.equal(hp?.current ?? 5, 5);
+    assert.equal(hp?.temp ?? 0, 0);
+  }
+  // the DM can heal the NPC as before
+  assert.equal((await D.ask("combat:heal", { tokenId: npcId, amount: 4 })).hp, 9);
+  close(D, J);
+});

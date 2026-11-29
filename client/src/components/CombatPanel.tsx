@@ -221,17 +221,16 @@ export function CombatPanel({ campaign, live, tokenId, setTokenId }: { campaign:
           <Summary t={token} actor={actor} isDM={campaign.isDM} emit={emit}
             onDeath={() => withOwnDice("Death saving throw", [{ key: "d20", label: "Death save: what did your d20 show?" }], (v) => emit("combat:death", { tokenId: token.id, manual: nums(v.d20) }, (r) => setLast({ text: r.text + ` (${r.successes} successes, ${r.failures} failures)`, tone: r.outcome === "failure" || r.outcome === "dead" ? "bad" : "good" })))}
             onConc={(dc) => withOwnDice("Concentration save", [{ key: "d20", label: "Constitution save: what did your d20 show?" }], (v) => doRoll({ kind: "save", ability: "con", dc, concentration: true, manual: nums(v.d20) }, (r) => setLast({ text: `Concentration save: ${r.total} vs DC ${dc} — ${r.success ? "kept" : `lost${r.dropped ? ` ${r.dropped}` : ""}`}`, tone: r.success ? "good" : "bad" })))} />
-          {actor.notes.map((n, i) => <p key={i} className="muted" style={{ fontSize: 12 }}>{n}</p>)}
 
           <div className="roll-controls">
             <div className="seg" role="group" aria-label="Advantage or disadvantage for the next roll">
               {(["normal", "adv", "dis"] as const).map((m) => <button key={m} className={mode === m ? "active" : ""} aria-pressed={mode === m} onClick={() => setMode(m)}>{m === "normal" ? "Normal" : m === "adv" ? "Advantage" : "Disadvantage"}</button>)}
             </div>
             <label className="inline" title="Roll your real dice, then type what they showed. The site still works out hit or miss.">
-              <input type="checkbox" checked={ownDice} onChange={(e) => setOwnDice(e.target.checked)} /> ✍ I'll use my own dice
+              <input type="checkbox" checked={ownDice} onChange={(e) => setOwnDice(e.target.checked)} /> ✍ My own dice
             </label>
             <label className="inline" title={visibilityNote}>
-              <input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} /> {campaign.isDM ? "Show rolls to players" : "Secret roll (DM only)"}
+              <input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} /> {campaign.isDM ? "Show rolls to players" : "🔒 Secret roll"}
             </label>
           </div>
 
@@ -276,6 +275,8 @@ export function CombatPanel({ campaign, live, tokenId, setTokenId }: { campaign:
               </div>
             );
           })}
+
+          {actor.notes.map((n, i) => <p key={i} className="muted" style={{ fontSize: 12 }}>{n}</p>)}
 
           <details className="combat-fold combat-dmg-fold">
             <summary>{campaign.isDM ? "Damage & healing" : "Heal & temp HP"}<span className="muted combat-fold-hint"> · {campaign.isDM ? `applies to ${healthIds.map(nameOf).join(", ") || "—"}` : `heal ${healIds.map(nameOf).join(", ") || "—"}`}</span></summary>
