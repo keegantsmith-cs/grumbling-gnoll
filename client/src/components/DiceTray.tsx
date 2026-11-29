@@ -104,12 +104,15 @@ export const diceSettings = {
   set animation(v: boolean) { set("gnoll.dice.anim", v ? "on" : "off"); },
   get sound() { return get("gnoll.dice.sound", "on") === "on"; },
   set sound(v: boolean) { set("gnoll.dice.sound", v ? "on" : "off"); },
+  /** Real 3D dice with physics (falls back to flat dice on devices that can't draw 3D) */
+  get realistic() { return get("gnoll.dice.3d", "on") === "on"; },
+  set realistic(v: boolean) { set("gnoll.dice.3d", v ? "on" : "off"); },
 };
 
 // ---------------- sound: short filtered noise "clacks" ----------------
 let audio: AudioContext | null = null;
 let lastClack = 0;
-function clack(strength: number) {
+export function clack(strength: number) {
   if (!diceSettings.sound) return;
   const now = performance.now();
   if (now - lastClack < 35) return;
@@ -131,6 +134,35 @@ function clack(strength: number) {
     gain.gain.value = Math.min(0.6, 0.12 + strength * 0.5);
     src.connect(bp).connect(gain).connect(audio.destination);
     src.start();
+  } catch { /* no audio available */ }
+}
+
+/** A little tune: [frequency, start (s), length (s)] notes. `sad` bends each note down and muffles it. */
+export function tones(notes: [number, number, number][], type: OscillatorType, volume: number, sad = false) {
+  if (!diceSettings.sound) return;
+  try {
+    audio ??= new AudioContext();
+    if (audio.state === "suspended") void audio.resume();
+    const t0 = audio.currentTime + 0.02;
+    const out = audio.createGain();
+    out.gain.value = volume;
+    let dest: AudioNode = out;
+    if (sad) { const lp = audio.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 900; out.connect(lp); lp.connect(audio.destination); }
+    else out.connect(audio.destination);
+    for (const [f, start, len] of notes) {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(f, t0 + start);
+      if (sad) {
+        o.frequency.linearRampToValueAtTime(f * 0.94, t0 + start + len);
+        if (len > 0.5) { const lfo = audio.createOscillator(), depth = audio.createGain(); lfo.frequency.value = 6; depth.gain.value = f * 0.02; lfo.connect(depth).connect(o.frequency); lfo.start(t0 + start); lfo.stop(t0 + start + len); }
+      }
+      g.gain.setValueAtTime(0.0001, t0 + start);
+      g.gain.exponentialRampToValueAtTime(1, t0 + start + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + start + len);
+      o.connect(g).connect(dest);
+      o.start(t0 + start); o.stop(t0 + start + len + 0.05);
+    }
   } catch { /* no audio available */ }
 }
 
@@ -159,10 +191,22 @@ export function DiceTray() {
     // browsers only allow sound after the user has clicked something
     const unlock = () => { try { audio ??= new AudioContext(); void audio.resume(); } catch { /* ignore */ } };
     window.addEventListener("pointerdown", unlock, { once: true });
+    // fetch the 3D dice quietly once the page is idle, so the first roll doesn't wait for the download
+    const warm = () => { if (diceSettings.realistic && !reduceMotion) import("./dice3d").catch(() => {}); };
+    const idle = (window as any).requestIdleCallback ? (window as any).requestIdleCallback(warm, { timeout: 4000 }) : window.setTimeout(warm, 2500);
 
     const onRoll = (ev: Event) => {
-      const { name, body } = (ev as CustomEvent<RollEvent>).detail;
-      if (!body.dice?.length || !diceSettings.animation) return;
+      const detail = (ev as CustomEvent<RollEvent>).detail;
+      if (!detail.body.dice?.length || !diceSettings.animation) return;
+      // Real 3D dice where the device can draw them (loaded the first time someone rolls); flat dice otherwise
+      if (diceSettings.realistic && !reduceMotion) {
+        import("./dice3d").then((m) => { if (!m.roll3d(detail)) roll2d(detail); }).catch(() => roll2d(detail));
+        return;
+      }
+      roll2d(detail);
+    };
+    const roll2d = ({ name, body }: RollEvent) => {
+      if (!body.dice?.length) return;
       const W = innerWidth, H = innerHeight;
       const n = body.dice.length;
       const size = n > 12 ? 44 : n > 6 ? 54 : 66;
@@ -267,6 +311,7 @@ export function DiceTray() {
 
     return () => {
       window.removeEventListener("gnoll-roll", onRoll);
+      if ((window as any).cancelIdleCallback) (window as any).cancelIdleCallback(idle); else window.clearTimeout(idle);
       window.removeEventListener("resize", resize);
       cancelAnimationFrame(raf.current);
       raf.current = 0;
