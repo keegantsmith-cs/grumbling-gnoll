@@ -212,7 +212,7 @@ export function CombatPanel({ campaign, live, tokenId, setTokenId }: { campaign:
         </>}
       </div>
 
-      {!token && <p className="muted">{mine.length ? "Pick who is acting, or click a token on the map." : campaign.isDM ? "Put some monsters on the map, then click one to see what it can do." : "Your character needs a token on the map to fight. Ask the DM, or add it from the map's + button."}</p>}
+      {!token && <p className="muted">{mine.length ? "Pick who is acting, or tap a token on the map." : campaign.isDM ? "Put some monsters on the map, then click one to see what it can do." : "Your character needs a token on the map to fight. Ask the DM, or add it from the map's + button."}</p>}
       {token && !canAct && <p className="muted">{token.name} isn't yours to control. Pick one of your own tokens above.</p>}
       {error && <p className="notice">{error}</p>}
 

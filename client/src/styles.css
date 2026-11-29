@@ -94,6 +94,7 @@ label.inline { display: inline-flex; gap: 6px; align-items: center; margin: 0 12
 
 .tabs { flex-shrink: 0; display: flex; flex-wrap: wrap; gap: 2px; padding: 0 16px; border-bottom: 1px solid var(--line); background: #14110d; overflow-x: auto; }
 .tabs > .tabs-break { display: none; }
+.tabs > .tab-scroll, .tabs > .voice-slot { display: contents; }
 .tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 10px 11px; color: var(--muted); }
 .tabs button.active { color: var(--gold); border-bottom-color: var(--gold); }
 .badge { display: inline-block; background: var(--red); color: #fff; border-radius: 10px; font-size: 11px; padding: 0 6px; margin-left: 4px; }
@@ -232,10 +233,17 @@ button.big { min-height: 40px; font-size: 15px; }
 }
 @media (max-width: 1100px) {
   .table-layout { grid-template-columns: 1fr 340px; }
+  /* narrow side panel: the tabs wrap onto two roomy rows instead of squeezing together */
+  .side-tabs { flex-wrap: wrap; }
+  .side-tabs button { flex: 1 1 33%; padding: 10px 6px; min-height: 44px; }
 }
 @media (max-width: 900px) {
-  .table-layout { grid-template-columns: 1fr; grid-template-rows: 1fr 45%; }
+  .table-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 45%; }
+  .board, .side { min-width: 0; }
   .side { border-left: 0; border-top: 1px solid var(--line); }
+  /* the panel is full width here, so the tabs sit in one comfortable row (and scroll if they ever don't fit) */
+  .side-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; flex: none; }
+  .side-tabs button { flex: 1 0 auto; padding: 10px 12px; }
   .sheet { grid-template-columns: 1fr; }
   /* the six abilities sit in one row instead of a tall stack */
   .abilities { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
@@ -266,6 +274,33 @@ button.big { min-height: 40px; font-size: 15px; }
   .tabs > .tabs-break { display: block; flex-basis: 100%; height: 0; order: 0; }
   .tabs > .online-badge { order: -1; margin-left: auto !important; padding-top: 8px; font-size: 13px; }
   .sheet-head h1 { font-size: 22px; }
+
+  /* ----- phone: give the map the room, keep the controls thumb-sized ----- */
+  .app { height: 100dvh; }
+  .topbar .brand { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .topbar { gap: 8px; }
+  /* tabs: one row you can swipe, not three wrapped lines */
+  .tabs { padding: 0 8px; }
+  .tabs > .tab-scroll { display: flex; flex: 1 0 100%; order: 1; overflow-x: auto; scrollbar-width: none; gap: 0; }
+  .tabs > .tab-scroll button { flex: none; padding: 10px 12px; min-height: 40px; }
+  .tabs > .voice-slot { display: block; order: -1; align-self: center; flex: none; }
+  .voice-slot a.muted { display: none; } /* the "set up voice" nudge lives in Settings; no room for it up here */
+  .tabs > .tabs-break { display: none; }
+  .board-hint, .hide-phone { display: none; }
+  .board-toolbar { top: 6px; left: 6px; right: 6px; max-width: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 4px; }
+  .board-toolbar > * { flex: none; }
+  .board-toolbar button { min-height: 40px; }
+  .zoom-btns { right: 6px; bottom: 6px; }
+  .zoom-btns button { min-width: 40px; min-height: 40px; }
+  .token-panel { right: 6px; left: 6px; top: auto; bottom: 6px; width: auto; max-width: none; max-height: 85%; }
+  .table-layout { grid-template-rows: minmax(0, 1fr) 46%; }
+  /* Combat, Initiative and the other panels need more height than chat does; the map keeps the top 40% */
+  .table-layout:not(.side-chat) { grid-template-rows: minmax(0, 0.8fr) minmax(0, 1.2fr); }
+  /* typing: when the keyboard is up, the panel you're typing in takes most of the screen */
+  .table-layout:has(.side :is(input:not([type="checkbox"]), textarea, select):focus) { grid-template-rows: minmax(0, 0.4fr) minmax(0, 1.6fr); }
+  .dice-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; }
+  .dice-bar > * { flex: none; }
+  .dice-bar button { min-height: 40px; }
 }
 
 /* right-click menu on the map */
@@ -430,9 +465,10 @@ table.list.stats-table td:not(:first-child), table.list.stats-table th:not(:firs
 .stat-form-item:last-of-type { border-bottom: 0; }
 @media (max-width: 600px) { .stat-form-abilities { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
-/* First-visit welcome strip: floats over the page so it never pushes the table's layout around */
-.help-banner { position: fixed; z-index: 40; right: 12px; bottom: 12px; left: 12px; max-width: 520px; margin: 0 0 0 auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; box-shadow: 0 6px 24px rgba(0,0,0,.5); }
-@media (max-width: 600px) { .help-banner { right: 8px; left: 8px; bottom: 8px; max-width: none; } }
+/* First-visit welcome strip: sits in line under the tabs (never on top of the chat box or the Attack buttons); "Got it" removes it for good */
+.help-banner { flex: none; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; border-radius: 0; border-width: 1px 0; padding: 6px 16px; }
+.help-banner .grow { flex: 1 1 240px; }
+@media (max-width: 600px) { .help-banner { padding: 6px 10px; font-size: 13px; flex-wrap: nowrap; } .help-banner .grow { flex: 1 1 0; } .help-banner button { min-height: 36px; } }
 .help { max-width: 820px; margin: 0 auto; }
 .help .card { margin: 14px 0; }
 .help h2 { margin-top: 0; }

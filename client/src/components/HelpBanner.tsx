@@ -13,8 +13,8 @@ export function HelpBanner({ campaign }: { campaign: Campaign }) {
     <div className="notice help-banner" role="region" aria-label="Welcome">
       <span className="grow">
         {campaign.isDM
-          ? <>👋 Running your first session? The <b>DM quick-start</b> is one page.</>
-          : <>👋 New here? The <b>How to play</b> guide takes one minute: logging in, your sheet, rolling dice, whispers and the Combat tab.</>}
+          ? <>👋 <span className="hide-phone">Running your first session? </span>The <b>DM quick-start</b> is one page.</>
+          : <>👋 New here? The <b>How to play</b> guide<span className="hide-phone"> takes one minute</span><span className="hide-phone">: logging in, your sheet, rolling dice, whispers and the Combat tab</span>.</>}
       </span>
       <button className="small primary" onClick={() => { dismiss(); go(`c/${campaign.id}/help`); }}>Show me</button>
       <button className="small" onClick={dismiss} aria-label="Dismiss">Got it</button>

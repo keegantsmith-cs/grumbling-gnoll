@@ -51,8 +51,14 @@ export function TableView({ campaign, live }: { campaign: Campaign; live: Campai
     setCombatToken(t.id);
     if (!campaign.isDM) setSide("combat");
   }, [turnKey]);
+  // keep the active side tab on screen (the row scrolls sideways on a phone, and the Combat tab can switch by itself on your turn)
+  const tabsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const bar = tabsRef.current, b = bar?.querySelector<HTMLElement>("button.active");
+    if (bar && b) bar.scrollLeft = Math.max(0, b.offsetLeft - (bar.clientWidth - b.offsetWidth) / 2);
+  }, [side]);
   return (
-    <div className="table-layout">
+    <div className={`table-layout side-${side}`}>
       <div className="board">
         {map ? <Board key={map.id} map={map} campaign={campaign} live={live} onFocusToken={setCombatToken} openCombat={() => setSide("combat")} /> : (
           <div className="center-page muted" style={{ textAlign: "center" }}>
@@ -61,7 +67,7 @@ export function TableView({ campaign, live }: { campaign: Campaign; live: Campai
         )}
       </div>
       <div className="side">
-        <div className="side-tabs">
+        <div className="side-tabs" ref={tabsRef} role="group" aria-label="Table panels">
           <button className={side === "chat" ? "active" : ""} onClick={() => setSide("chat")}>Chat & dice</button>
           <button className={side === "init" ? "active" : ""} onClick={() => setSide("init")}>Initiative</button>
           <button className={side === "combat" ? "active" : ""} onClick={() => setSide("combat")}>⚔ Combat</button>
@@ -150,7 +156,8 @@ function Board({ map, campaign, live, onFocusToken, openCombat }: { map: MapStat
     if (!el) return;
     // leave room for the toolbar on top and the hint line at the bottom, so nothing starts hidden under them
     const tb = el.querySelector<HTMLElement>(".board-toolbar");
-    const top = tb ? tb.offsetTop + tb.offsetHeight + 8 : 0, bottom = 40;
+    const hint = el.querySelector<HTMLElement>(".board-hint");
+    const top = tb ? tb.offsetTop + tb.offsetHeight + 8 : 0, bottom = hint && getComputedStyle(hint).display === "none" ? 8 : 40;
     const h = Math.max(100, el.clientHeight - top - bottom);
     const scale = Math.min(el.clientWidth / map.width, h / map.height, 1.5);
     setView({ scale, x: (el.clientWidth - map.width * scale) / 2, y: top + (h - map.height * scale) / 2 });
@@ -164,6 +171,29 @@ function Board({ map, campaign, live, onFocusToken, openCombat }: { map: MapStat
     return () => ro.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map.id]);
+
+  // On a phone the whole map would make every token a few pixels wide. Start zoomed in on your own token
+  // (the DM: on the tokens) at a comfortable size instead; "Fit" still shows everything.
+  const ownedForStart = useOwnedCharacterIds(campaign.id, me);
+  const startedRef = useRef(false);
+  useEffect(() => {
+    const el = wrap.current;
+    if (startedRef.current || !el) return;
+    if (el.clientWidth >= 600) { startedRef.current = true; return; }
+    const mine = isDM ? map.tokens : map.tokens.filter((t) => t.controlledBy === me || (t.characterId != null && ownedForStart.has(t.characterId)));
+    if (!mine.length) return;
+    startedRef.current = true;
+    const g = map.gridSize;
+    const tb = el.querySelector<HTMLElement>(".board-toolbar");
+    const top = tb ? tb.offsetTop + tb.offsetHeight + 8 : 0, bottom = 8;
+    const w = el.clientWidth, h = Math.max(100, el.clientHeight - top - bottom);
+    const x1 = Math.min(...mine.map((t) => t.x)) - g, x2 = Math.max(...mine.map((t) => t.x)) + g;
+    const y1 = Math.min(...mine.map((t) => t.y)) - g, y2 = Math.max(...mine.map((t) => t.y)) + g;
+    const fitAll = Math.min(w / map.width, h / map.height);
+    const scale = Math.min(44 / g, Math.max(fitAll, Math.min(w / (x2 - x1), h / (y2 - y1))));
+    setView({ scale, x: w / 2 - ((x1 + x2) / 2) * scale, y: top + h / 2 - ((y1 + y2) / 2) * scale });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ownedForStart, map.tokens]);
 
   const pointer = () => layerRef.current?.getRelativePointerPosition() ?? { x: 0, y: 0 };
 
@@ -342,7 +372,8 @@ function Board({ map, campaign, live, onFocusToken, openCombat }: { map: MapStat
           <PoiLayer map={map} scale={view.scale} isDM={isDM} onPick={(p, s) => setPoiOpen({ p, at: s })} />
           {map.tokens.map((t) => (
             <TokenNode key={t.id} t={t} map={map} scale={view.scale} draggable={tool === "select" && canControl(t)} selected={t.id === selected}
-              onSelect={() => { setSelected(t.id); onFocusToken(t.id); }} onPress={startLongPress}
+              onSelect={() => { setSelected(t.id); onFocusToken(t.id); }}
+              onTapSelect={() => { if (longPress.current.fired) return; setSelected(t.id); onFocusToken(t.id); }} onPress={startLongPress}
               onMove={(x, y) => live.socket?.emit("token:move", { id: t.id, x, y })} />
           ))}
         </Layer>
@@ -428,7 +459,7 @@ function FogShapes({ map, draft }: { map: MapState; draft: FogShape | null }) {
   );
 }
 
-function TokenNode({ t, map, scale, draggable, selected, onSelect, onPress, onMove }: { t: Token; map: MapState; scale: number; draggable: boolean; selected: boolean; onSelect: () => void; onPress?: (e: Konva.KonvaEventObject<PointerEvent>) => void; onMove: (x: number, y: number) => void }) {
+function TokenNode({ t, map, scale, draggable, selected, onSelect, onTapSelect, onPress, onMove }: { t: Token; map: MapState; scale: number; draggable: boolean; selected: boolean; onSelect: () => void; onTapSelect: () => void; onPress?: (e: Konva.KonvaEventObject<PointerEvent>) => void; onMove: (x: number, y: number) => void }) {
   const img = useHtmlImage(t.imageUrl);
   const r = (map.gridSize * t.size) / 2 * 0.92;
   const hpPct = t.hp != null && t.maxHp ? Math.max(0, Math.min(1, t.hp / t.maxHp)) : null;
@@ -441,8 +472,14 @@ function TokenNode({ t, map, scale, draggable, selected, onSelect, onPress, onMo
       x={t.x}
       y={t.y}
       draggable={draggable}
-      onPointerDown={(e) => { if (e.evt.button === 2) return; onPress?.(e); e.cancelBubble = true; onSelect(); }}
-      onTap={onSelect}
+      onPointerDown={(e) => {
+        if (e.evt.button === 2) return;
+        onPress?.(e);
+        e.cancelBubble = true;
+        // a finger only "selects" on a quick tap, so holding down for the long-press menu doesn't also open the token panel
+        if (e.evt.pointerType !== "touch") onSelect();
+      }}
+      onTap={onTapSelect}
       onDragEnd={(e) => {
         const s = snap(map, e.target.x(), e.target.y(), t.size);
         e.target.position(s);
