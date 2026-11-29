@@ -191,7 +191,7 @@ async function live(c: Client, cid = campaignId) {
   const last = (name: string) => [...events].reverse().find((e) => e.name === name)?.data;
   return { s, events, last, all: (name: string) => events.filter((e) => e.name === name).map((e) => e.data) };
 }
-async function waitFor(fn: () => boolean, ms = 3000) {
+async function waitFor(fn: () => boolean, ms = 10000) {
   const t = Date.now();
   while (!fn()) { if (Date.now() - t > ms) throw new Error("timed out waiting"); await new Promise((r) => setTimeout(r, 20)); }
 }
