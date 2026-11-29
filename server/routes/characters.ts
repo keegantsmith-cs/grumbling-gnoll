@@ -8,6 +8,7 @@ import { aiEnabled, characterArtPrompt, characterSuggestions, fixCharacter, gene
 import { PDFDocument, PDFCheckBox, PDFTextField, PDFDropdown } from "pdf-lib";
 import { discordAlertDM } from "../discord.ts";
 import { characterSheetPdf } from "../sheetpdf.ts";
+import { journalDigest } from "../journal.ts";
 import { classSummary, derive, diffCharacter, normalizeCharacter, type CharacterData, type RulesVersion } from "../../shared/character.ts";
 
 export const characterRoutes = Router();
@@ -480,7 +481,8 @@ characterRoutes.post("/characters/:id/suggestions/ai", async (req, res) => {
   const earlier = all("SELECT text FROM character_suggestions WHERE character_id = ? ORDER BY id DESC LIMIT 8", c.id).map((r) => `- ${String(r.text).slice(0, 300)}`).join("\n");
   const text = await characterSuggestions({
     campaignId: c.campaign_id, userId: req.user!.id, campaignName: c.campaign_name ?? "their game", rulesVersion: rules, party,
-    character: { ...d, portraitUrl: undefined, fullBodyUrl: undefined }, derived: derive(d), focus: String(req.body?.focus ?? "").slice(0, 500), earlier,
+    // the player reads this answer, so only the journal entries the player can see (never the DM's hidden drafts)
+    character: { ...d, portraitUrl: undefined, fullBodyUrl: undefined, journal: journalDigest(c.id, "owner", 1200) || undefined }, derived: derive(d), focus: String(req.body?.focus ?? "").slice(0, 500), earlier,
   });
   run("INSERT INTO character_suggestions (character_id, author_id, author_kind, text) VALUES (?,?,?,?)", c.id, null, "ai", text);
   res.json({ ok: true });

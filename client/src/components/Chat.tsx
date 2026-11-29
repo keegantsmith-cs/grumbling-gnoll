@@ -4,6 +4,7 @@ import type { Campaign } from "../pages/Campaign";
 import { Markdown } from "./Markdown";
 import { useStatus } from "../hooks";
 import { diceSettings } from "./DiceTray";
+import { api } from "../api";
 
 const DICE = ["d4", "d6", "d8", "d10", "d12", "d20", "d100"];
 
@@ -30,7 +31,7 @@ export function ChatPanel({ campaign, live }: { campaign: Campaign; live: Campai
     <>
       <div className="chat-log" ref={logRef}>
         {live.chat.length === 0 && <p className="muted">No messages yet. Click a die below to roll, or type <code>/r 1d20+3</code> in the message box.</p>}
-        {live.chat.map((m) => <Message key={m.id} m={m} live={live} isDM={campaign.isDM} />)}
+        {live.chat.map((m) => <Message key={m.id} m={m} live={live} isDM={campaign.isDM} campaignId={campaign.id} />)}
       </div>
       <div className="dice-bar" role="group" aria-label="Quick dice">
         {DICE.map((d) => <button key={d} onClick={() => roll(`1${d}`)} aria-label={`Roll ${d}`}>{d}</button>)}
@@ -60,14 +61,18 @@ export function ChatPanel({ campaign, live }: { campaign: Campaign; live: Campai
   );
 }
 
-function Message({ m, live, isDM }: { m: ChatMsg; live: CampaignSocket; isDM: boolean }) {
+function Message({ m, live, isDM, campaignId }: { m: ChatMsg; live: CampaignSocket; isDM: boolean; campaignId: number }) {
   const { status, toast } = useStatus();
   const whisper = m.whisperTo != null;
   const cls = `chat-msg${whisper ? " whisper" : ""}${m.kind === "share" ? " share" : ""}`;
   const time = new Date(m.createdAt.replace(" ", "T") + "Z").toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   const header = (
     <div className="who">
-      {m.name} {whisper && <span className="muted">{m.whisperTo === m.userId ? "🔒 hidden from players" : m.userId === status.user?.id || (m.body.toName && m.whisperTo !== status.user?.id) ? `→ ${m.body.toName ?? "DM"} (private)` : "(private)"}</span>} <span className="muted" style={{ float: "right", fontWeight: 400 }}>{time}</span>
+      {m.name}
+      {/* players can keep any message (an NPC conversation, a handout) in their character's journal */}
+      {!isDM && m.kind !== "roll" && <button type="button" className="link journal-save" title="Keep this in my character's journal" aria-label="Save to my character's journal"
+        onClick={() => api.post(`/campaigns/${campaignId}/journal-from-chat`, { messageId: m.id }).then((r: any) => toast(`Saved to ${r.characterName}'s journal`)).catch((e) => toast((e as Error).message))}>📖</button>}
+      {" "}{whisper && <span className="muted">{m.whisperTo === m.userId ? "🔒 hidden from players" : m.userId === status.user?.id || (m.body.toName && m.whisperTo !== status.user?.id) ? `→ ${m.body.toName ?? "DM"} (private)` : "(private)"}</span>} <span className="muted" style={{ float: "right", fontWeight: 400 }}>{time}</span>
     </div>
   );
   if (m.kind === "roll") {

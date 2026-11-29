@@ -5,6 +5,7 @@ import fs from "node:fs";
 import { all, one, parseJSON, dmNotesText } from "./db.ts";
 import { UPLOAD_DIR } from "./db.ts";
 import { campaignRole } from "./auth.ts";
+import { journalDigest } from "./journal.ts";
 import { serverTroubleMessage } from "./trouble.ts";
 import type { CampaignContext } from "./ai.ts";
 import { classSummary, derive, normalizeCharacter, type RulesVersion } from "../shared/character.ts";
@@ -58,14 +59,21 @@ function partySummary(campaignId: number, rules: RulesVersion, withSecrets: bool
     .map((row) => {
       const d = normalizeCharacter(parseJSON(row.data, {}), rules);
       const dv = derive(d);
-      if (!withSecrets) return `- ${d.name} (played by ${row.display_name}): level ${dv.level} ${d.species} ${classSummary(d)}; AC ${dv.ac}, HP ${dv.maxHp}`;
+      if (!withSecrets) {
+        // only journal entries the whole party can see
+        const shared = journalDigest(row.id, "party", 600);
+        return `- ${d.name} (played by ${row.display_name}): level ${dv.level} ${d.species} ${classSummary(d)}; AC ${dv.ac}, HP ${dv.maxHp}${shared ? `\n  From ${d.name}'s journal (shared with the party):\n  ${shared.replace(/\n/g, "\n  ")}` : ""}`;
+      }
       row.dm_notes = dmNotesText(row.id);
       const secret = row.dm_notes?.trim() ? `\n  DM's secret notes about ${d.name} (never reveal these to players directly): ${row.dm_notes.trim().slice(0, 2000)}` : "";
       const story = d.backstory?.trim() ? `\n  Backstory: ${d.backstory.trim().slice(0, 600)}` : "";
       const sugg = all("SELECT author_kind, text FROM character_suggestions WHERE character_id = ? AND resolved = 0 ORDER BY id DESC LIMIT 3", row.id)
         .map((s) => `${s.author_kind}: ${String(s.text).replace(/\s+/g, " ").slice(0, 250)}`).join(" | ");
       const suggLine = sugg ? `\n  Open suggestions shared with ${row.display_name}: ${sugg}` : "";
-      return `- ${d.name} (played by ${row.display_name}): level ${dv.level} ${d.species} ${classSummary(d)}; AC ${dv.ac}, HP ${dv.maxHp}${story}${secret}${suggLine}`;
+      // the DM's AI reads the whole journal (drafts not yet revealed are marked)
+      const journal = journalDigest(row.id, "dm", 1500);
+      const journalLine = journal ? `\n  ${d.name}'s journal (conversations, notes, letters, artifacts):\n  ${journal.replace(/\n/g, "\n  ")}` : "";
+      return `- ${d.name} (played by ${row.display_name}): level ${dv.level} ${d.species} ${classSummary(d)}; AC ${dv.ac}, HP ${dv.maxHp}${story}${secret}${journalLine}${suggLine}`;
     })
     .join("\n");
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { CharacterJournal } from "../components/Journal";
 import { api, downloadFile } from "../api";
 import { go, useLoad, useStatus } from "../hooks";
 import {
@@ -85,6 +86,7 @@ export function CharacterPage({ id, roll, onDone }: { id: number; roll?: Roll; o
       {msg && <div className="notice">{msg}</div>}
       {c.isDM && c.campaignId && <DmSecretNotes id={id} initial={c.dmNoteItems ?? []} name={d.name} />}
       {(c.ownerId === status.user?.id || c.isDM) && <Suggestions id={id} name={d.name} isDM={c.isDM} isOwner={c.ownerId === status.user?.id} />}
+      {c.campaignId && <CharacterJournal id={id} name={d.name} isOwner={c.ownerId === status.user?.id} />}
 
       <fieldset disabled={!canEdit} style={{ border: 0, padding: 0, margin: 0 }}>
         <div className="card">

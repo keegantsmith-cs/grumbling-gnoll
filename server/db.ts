@@ -386,3 +386,23 @@ CREATE INDEX IF NOT EXISTS idx_fight_events ON fight_events(fight_id);
 
 // Players see what the DM's monsters did (hit/miss, damage) without the dice. On unless the DM turns it off.
 addColumn("campaigns", "show_monster_results", "INTEGER NOT NULL DEFAULT 1");
+
+// Character journal: conversations, notes, letters, handouts and artifacts a character keeps to look back on
+db.exec(`
+CREATE TABLE IF NOT EXISTS character_journal (
+  id INTEGER PRIMARY KEY,
+  character_id INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+  author_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  kind TEXT NOT NULL DEFAULT 'note',
+  title TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL DEFAULT '',
+  file_url TEXT,
+  file_name TEXT,
+  file_type TEXT,
+  visibility TEXT NOT NULL DEFAULT 'owner',
+  pinned INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_character_journal ON character_journal(character_id);
+`);
