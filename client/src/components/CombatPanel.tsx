@@ -339,7 +339,8 @@ function OwnDicePrompt({ p, cancel }: { p: Prompt; cancel: () => void }) {
       <b>{p.title}</b>
       {p.fields.map((f, i) => (
         <label key={f.key} style={{ margin: "4px 0" }}>{f.label}{f.hint && <span className="muted" style={{ fontSize: 12 }}> ({f.hint})</span>}
-          <input type="number" autoFocus={i === 0} value={vals[f.key] ?? ""} onChange={(e) => setVals({ ...vals, [f.key]: e.target.value })} />
+          {/* A d20 shows 1 to 20: a typo like 25 would otherwise quietly count as a natural 20 */}
+          <input type="number" inputMode="numeric" step={1} min={f.key === "d20" || /^s\d+$/.test(f.key) ? 1 : 0} max={f.key === "d20" || /^s\d+$/.test(f.key) ? 20 : undefined} autoFocus={i === 0} value={vals[f.key] ?? ""} onChange={(e) => setVals({ ...vals, [f.key]: e.target.value })} />
         </label>
       ))}
       <div className="row" style={{ gap: 6 }}>
