@@ -8,6 +8,13 @@ bash /opt/grumbling-gnoll/deploy/update.sh
 ```
 Then open the site, hard-refresh (Ctrl+Shift+R), and log in as yourself.
 
+This update also turns on the site's **self-repair**: it restarts itself 3 seconds after any crash, and a check every minute restarts it if it ever freezes. To confirm it's running, log in to the server and run these two commands (the first should say `active (running)`; the second should say "No such file" or show only a few old lines, which means nothing has gone wrong):
+```bash
+systemctl status grumbling-gnoll
+cat /var/log/grumbling-gnoll-health.log
+```
+If that log ever says the disk is nearly full, delete old backups (in `/var/backups/grumbling-gnoll`) or maps you no longer use.
+
 ## 2. Try these yourself with your real API key (about 30 minutes)
 These were never run against the real AI, only checked for form and error messages.
 - [ ] **Account → AI settings:** confirm your models and monthly limit are what you want. Note the cost figure after each test below.
@@ -18,11 +25,22 @@ These were never run against the real AI, only checked for form and error messag
 - [ ] **An adventure PDF:** upload one short PDF (only a few pages), wait for "Reading page..." to finish, check the run guide.
 - [ ] **Convert editions:** convert a few pages of a book you own, then look in the Compendium (entries start as drafts for you to approve).
 - [ ] **Combat Narrate button:** run a quick fight and use Narrate after a hit; read it before posting.
-- [ ] **Session recap:** after your test session, write a recap and check it has no DM secrets in it.
+- [ ] **Session recap:** after your test session, write a recap (🧙 AI Assistant tab → Session recaps) and check it has no DM secrets in it. It should mention your fights.
+- [ ] **AI NPCs and "Players can see":** an AI-made NPC includes a line called **Secret**. NPCs are hidden from players by default. If you tick "Players can see" on one, players read the whole text, Secret line included (only the stat block is hidden). Edit the Secret line out first.
+- [ ] **What the AI costs:** after the tests above, look at Account → AI settings and confirm the monthly limit is one you're happy with. If an AI button ever says the account is out of credit, add credit at console.anthropic.com. The rest of the site keeps working.
 
 ## 3. Try on a real tablet or iPad
 - [ ] Log in as a test player, open the table, drag a token, **hold a finger down** on the map and on a token (the menu should open), pinch/zoom buttons work.
 - [ ] Open a character sheet, roll from it, and open another player's sheet and roll an attack.
+- [ ] In the **⚔ Combat** tab, press 🎲 Attack, then try **✍ My own dice**: type a d20 result with the on-screen keyboard and check the buttons stay visible above the keyboard.
+
+## 3b. Try on a real phone
+The phone layout was only checked with an emulated phone. Ask one player (or use your own) to try this on a real iPhone or Android:
+- [ ] The map opens zoomed in on their token. **Tap** a token (the details panel opens). **Hold** a finger on a token (only the menu opens, not both).
+- [ ] Drag a token with a thumb, and pinch with two fingers to zoom. Dragging the map's background should pan it.
+- [ ] Open the chat box and type: the page should shrink above the keyboard, not hide behind it.
+- [ ] Swipe the tab row and the row of dice. Roll a d20. Open the ❓ **How to play** tab.
+- [ ] As DM: check "Show players" (for your dice rolls) is easy to find under the dice.
 
 ## 4. Set up Discord (optional, 10 minutes)
 - [ ] In Discord, make a channel (for example #table-rolls). Click its gear → Integrations → Webhooks → New Webhook → Copy URL.
@@ -44,14 +62,22 @@ bash /opt/grumbling-gnoll/deploy/backup.sh
 - [ ] On the **Home** page, under "Invite players", press "Invite by email" (or make a plain invite code and press "Copy link") and send it to each player. Invites made for a campaign add the player to it automatically.
 - [ ] Ask each player to sign up, make a character, and send it for approval **before** the session. Approve them in the Approvals tab.
 - [ ] Check each player can log in on the device they'll actually use (laptop, tablet, phone).
-- [ ] Tell players: roll by clicking dice or numbers on their sheet; whispers are private; the DM sees the fog, they don't.
+- [ ] Point new players to the **❓ How to play** tab (a small welcome strip also offers it the first time they open the campaign). It covers logging in, their sheet, rolling, whispers and the Combat tab. You have a one-page **DM quick-start** in the same tab (it opens on your side by default).
+- [ ] Tell players: roll by clicking dice or numbers on their sheet; whispers (`/w name message`) are hidden from other players, but **you, the DM, can see every whisper**; the DM sees the fog, they don't.
+- [ ] If your players share one internet connection (a household, an office), the site allows up to 25 sign-ups an hour from it.
 - [ ] Check the campaign's **Settings** shows the rules you want (5e 2014 or 2024). Monster HP is always hidden from players.
 
 ## 7. Day of the game
 - [ ] Open the table 30 minutes early, load your map, check fog, and add tokens.
+- [ ] Run one practice fight with a friend or alone: roll initiative, attack once with real dice typed in, **End encounter** in the 📊 Stats tab and **Share with players**, then **End combat** in the Initiative tab. (Two buttons both say "End": the Stats one closes the numbers, the Initiative one clears the turn order. Do both.)
 - [ ] Have a spare plan if the site is down: Discord for chat, a physical dice set.
 - [ ] After the session, download a backup.
 
 ## Small things we know about (not urgent)
-- Nothing on the list right now. The four earlier ones are fixed: Escape closes the "+ Token" popup, the Compendium has a proper form for monsters and items, map cropping works by touch, and a monster you hand to a player no longer shows them its AC.
-- New setting (campaign **Settings**, on by default): players are told what your monsters' attacks did ("Goblin attacks Mirabel with Scimitar: hits! 6 slashing damage") while your dice, monster AC and HP stay hidden. Untick it if you'd rather describe results yourself.
+- Monsters you add from the Encounter builder or the Compendium land in the middle of the map, which can be on top of a player's token. Drag them aside.
+- When you hand a monster to a player, they run it and see its exact HP and attacks. Other players see only "healthy / bloodied / near death", and nobody but you sees its AC. Chat lines about its healing and saves go to you only.
+- The **⚡ Both** button (attack plus damage) posts two chat cards: the hit and then the damage.
+- If you use the Damage box while a monster is selected as "Acting", the damage is credited to that monster in the fight stats (for example "Goblin 2 (by Ogre)"). Pick the right "Acting" creature first.
+- The monster-attack announcements setting (campaign **Settings**, on by default) tells players what your monsters' attacks did ("Goblin attacks Mirabel with Scimitar: hits! 6 slashing damage") while your dice, monster AC and HP stay hidden. Untick it if you'd rather describe results yourself.
+- The "Conversion notes (for you)" box in the Compendium form is private to you, even on entries players can see.
+- Not tested with real services yet: Discord delivery, the AI features with your key, and real phones and tablets. The lists above are how to check them.
