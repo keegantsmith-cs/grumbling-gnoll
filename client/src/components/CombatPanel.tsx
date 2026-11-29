@@ -444,12 +444,12 @@ function DamageBox({ names, ids, healNames, healIds, isDM, emit, defenses, attac
   const [falls, setFalls] = useState<{ id: number; name: string; kind: NarrEvent["kind"] }[]>([]);
   const n = Math.abs(Math.round(Number(amt) || 0));
   const summarize = (rs: any[]) => rs.map((r) => `${r.name}: −${r.dealt}${r.notes?.length ? ` (${r.notes.join(", ")})` : ""} → ${r.hp}/${r.max}${r.dead ? " dead" : r.dropped ? " down" : ""}${r.concentration ? ` · concentration check DC ${r.concentration.dc}` : ""}`).join("; ");
-  const damage = () => { if (!n) return; emit("combat:apply", { targets: ids.map((id) => ({ tokenId: id, amount: n, type, half: half.includes(id) })) }, (r) => { setMsg(summarize(r.results)); setAmt(""); setHalf([]); setFalls((r.results as any[]).filter((x) => x.dropped || x.dead).map((x) => ({ id: x.tokenId, name: x.name, kind: x.dead ? "dead" : x.character ? "down" : "kill" }))); }); };
+  const damage = () => { if (!n) return; emit("combat:apply", { targets: ids.map((id) => ({ tokenId: id, amount: n, type, half: half.includes(id), ...(id !== attackerId ? { attackerId } : {}) })) }, (r) => { setMsg(summarize(r.results)); setAmt(""); setHalf([]); setFalls((r.results as any[]).filter((x) => x.dropped || x.dead).map((x) => ({ id: x.tokenId, name: x.name, kind: x.dead ? "dead" : x.character ? "down" : "kill" }))); }); };
   // Only report what the server actually did: a refused heal (for example on a dead ally) shows the server's message as a toast instead
   const healEach = (temp: boolean) => {
     if (!n) return;
     const done: string[] = [];
-    healIds.forEach((id, i) => emit("combat:heal", temp ? { tokenId: id, amount: n, temp: true } : { tokenId: id, amount: n }, () => {
+    healIds.forEach((id, i) => emit("combat:heal", { tokenId: id, amount: n, byTokenId: attackerId, ...(temp ? { temp: true } : {}) }, () => {
       done.push(healNames[i]);
       setMsg(temp ? `${done.join(", ")}: temporary HP ${n}` : `Healed ${done.join(", ")} for ${n}`);
     }));

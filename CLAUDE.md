@@ -12,13 +12,14 @@ A private D&D 5e virtual tabletop for one DM (the owner, non-technical) and ~10 
 - `server/db.ts`: schema. New columns go through `addColumn()` at the bottom (the live database already exists, so never rely on `CREATE TABLE` changes alone).
 - `server/routes/*.ts`: REST routes, mounted under `/api` in `server/index.ts`. `campaignAccess(req, needDM)` in `server/helpers.ts` checks membership/DM.
 - `server/realtime.ts`: Socket.IO: table state (map, tokens, fog, rings), chat & dice, initiative, `addMonsterTokens()`. `postChat()` + whispers (`whisper_to`) decide who sees what; DM rolls are whispered to the DM unless public.
+- `server/stats.ts` + `server/routes/stats.ts`: encounter stats (tables `fights`, `fight_events`; the older `encounters` table is the encounter builder's saved encounters). `recordStat()` is called from `server/combat.ts` and hand-typed HP in `realtime.ts`; a fight opens on initiative/first attack and closes when the turn order is cleared.
 - `server/discord.ts`: outgoing webhooks only (rolls, turns, shares, reminders, DM alerts) + session reminder scheduler.
 - `server/routes/srd.ts` + `srd/srd-5.1.json`: bundled SRD 5.1 (CC-BY-4.0, see `srd/NOTICE.md`; rebuild with `scripts/build-srd.mjs`).
 - `client/src/pages/`: one file per tab (Table, CharacterSheet, Approvals, Maps, Adventures, Compendium, Assistant, Converter, Settings...).
 - `client/src/components/`: shared UI (Chat, DiceTray, Rings, EncounterBuilder, MonsterDrop, SrdLookup, Markdown...).
 
 ## Rules that matter
-- **Privacy is a feature.** DM-only data must never reach players: character `dmNotes` (table `character_dm_notes`), suggestions (owner + DM only), NPC `statblock` in the compendium, hidden tokens, secret doors on generated maps, map `dmKey`, unrevealed map markers (`maps.pois`) and marker notes, map `enrichment`, DM rolls, whispers, webhook URLs. Filter on the server, not in the UI. AI text that players read (e.g. character suggestions) must be generated WITHOUT DM-only context.
+- **Privacy is a feature.** DM-only data must never reach players: character `dmNotes` (table `character_dm_notes`), suggestions (owner + DM only), NPC `statblock` in the compendium, hidden tokens, secret doors on generated maps, map `dmKey`, unrevealed map markers (`maps.pois`) and marker notes, map `enrichment`, DM rolls, whispers, webhook URLs, unshared fight stats (players get `summarize(fight, true)` from `server/stats.ts`: no monster rows, no hidden creatures, damage to monsters as rolled). Filter on the server, not in the UI. AI text that players read (e.g. character suggestions) must be generated WITHOUT DM-only context.
 - Players' character edits go to DM approval (`character_changes`); in-play values (HP, slots, portraits) save directly via `PATCH /characters/:id/play`.
 - Copyright: ship only SRD content. Users add other books privately (compendium, PDF conversion).
 

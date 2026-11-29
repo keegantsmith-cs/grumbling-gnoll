@@ -9,11 +9,12 @@ export function Recaps({ campaignId, isDM }: { campaignId: number; isDM: boolean
   const list = useLoad<any[]>(`/campaigns/${campaignId}/recaps`);
   const [range, setRange] = useState("since-last");
   const [extra, setExtra] = useState("");
+  const [withStats, setWithStats] = useState(true);
   const [busy, setBusy] = useState(false);
 
   async function write() {
     setBusy(true);
-    try { await api.post(`/campaigns/${campaignId}/recaps`, { range, extra }); setExtra(""); list.reload(); toast("Recap written. Check it over, then share it."); }
+    try { await api.post(`/campaigns/${campaignId}/recaps`, { range, extra, includeStats: withStats }); setExtra(""); list.reload(); toast("Recap written. Check it over, then share it."); }
     catch (e) { toast((e as Error).message); }
     finally { setBusy(false); }
   }
@@ -37,6 +38,7 @@ export function Recaps({ campaignId, isDM }: { campaignId: number; isDM: boolean
               <input value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="e.g. They spared the goblin chief and promised to find his lost son." />
             </label>
           </div>
+          <label className="inline" style={{ marginBottom: 8 }}><input type="checkbox" checked={withStats} onChange={(e) => setWithStats(e.target.checked)} /> Include fight highlights from the encounter stats (most damage, top healer, knockouts)</label>
           <button className="primary" disabled={busy} onClick={write}>{busy ? "Writing the recap..." : "✨ Write a recap"}</button>
         </div>
       )}

@@ -125,10 +125,10 @@ function CombatBadge({ c }: { c: any }) {
 /** The DM's one-click "apply this damage" under an attack, damage roll or breath weapon. */
 function ApplyBar({ c, msgId, live, toast }: { c: any; msgId: number; live: CampaignSocket; toast: (m: string) => void }) {
   if (c.applied) return null;
-  const a = c.apply as { tokenIds: number[]; parts: { amount: number; type: string }[]; magical?: boolean; crit?: boolean; source?: string; halfFor?: number[]; noneFor?: number[] };
+  const a = c.apply as { tokenIds: number[]; parts: { amount: number; type: string }[]; magical?: boolean; crit?: boolean; source?: string; halfFor?: number[]; noneFor?: number[]; attackerId?: number; action?: string };
   const names = new Map<number, string>((live.map?.tokens ?? []).map((t) => [t.id, t.name]));
   const send = (half: boolean) => {
-    const targets = a.tokenIds.filter((id) => !(a.noneFor ?? []).includes(id)).map((id) => ({ tokenId: id, parts: a.parts, magical: a.magical, crit: a.crit && !half, source: a.source, half: half || (a.halfFor ?? []).includes(id) }));
+    const targets = a.tokenIds.filter((id) => !(a.noneFor ?? []).includes(id)).map((id) => ({ tokenId: id, parts: a.parts, magical: a.magical, crit: a.crit && !half, source: a.source, half: half || (a.halfFor ?? []).includes(id), attackerId: a.attackerId, action: a.action }));
     live.socket?.emit("combat:apply", { msgId, targets }, (r: any) => {
       if (r?.error) return toast(r.error);
       toast((r.results as any[]).map((x) => `${x.name}: −${x.dealt} → ${x.hp}/${x.max}${x.dead ? " dead" : x.dropped ? " down" : ""}`).join(" · "));

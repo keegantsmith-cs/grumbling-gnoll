@@ -13,6 +13,7 @@ import {
   type Actor, type AttackOutcome, type CombatAction, type MonsterCombat, type SpellFacts,
 } from "../shared/combat.ts";
 import { srdMonster, srdSpell } from "./routes/srd.ts";
+import { recordStat } from "./stats.ts";
 
 
 /** Loaded once per request: the sheet of a player's character, with its derived numbers. */
@@ -252,7 +253,9 @@ export function registerCombat(socket: Socket) {
       if (!t && d.isDM) continue;
       // Players may only apply damage to their own character (e.g. "you take 6 damage" from the DM)
       if (!d.isDM && !(t && controlsToken(t, d.user.id, false) && (t.character_id || t.controlled_by))) throw new Error("Only the DM can apply damage to others");
-      results.push(applyDamageTo(cid, t!, x));
+      // Who dealt it (for encounter stats), if that creature is on the map
+      const attacker = x?.attackerId != null ? tokenOnActiveMap(Number(x.attackerId), cid) ?? null : null;
+      results.push(applyDamageTo(cid, t!, x, attacker));
     }
     if (p?.msgId && d.isDM) markApplied(cid, Number(p.msgId));
     broadcastMap(cid);
@@ -278,7 +281,10 @@ export function registerCombat(socket: Socket) {
     }
     const by = own ? null : String(d.user.display_name ?? d.user.username ?? "Someone").slice(0, 40);
     const amount = clampInt(p.amount, 0, 9999);
-    const out = p?.temp ? giveTempHp(cid, t, amount, by) : healToken(cid, t, amount, by);
+    // Who did the healing (for encounter stats): the creature acting in the Combat tab, if this person controls it
+    const hTok = p?.byTokenId != null ? tokenOnActiveMap(Number(p.byTokenId), cid) : null;
+    const healer = hTok && controlsToken(hTok, d.user.id, !!d.isDM) ? hTok : null;
+    const out = p?.temp ? giveTempHp(cid, t, amount, by, healer) : healToken(cid, t, amount, by, healer);
     broadcastMap(cid);
     return { ok: true, ...out };
   }));
@@ -359,16 +365,18 @@ function removeCondition(t: Row, name: string) {
   run("UPDATE tokens SET conditions = ? WHERE id = ?", t.conditions, t.id);
 }
 
-export interface DamageRequest { parts?: { amount: number; type?: string }[]; amount?: number; type?: string; half?: boolean; magical?: boolean; crit?: boolean; ignoreDefenses?: boolean; source?: string }
+export interface DamageRequest { parts?: { amount: number; type?: string }[]; amount?: number; type?: string; half?: boolean; magical?: boolean; crit?: boolean; ignoreDefenses?: boolean; source?: string; attackerId?: number; action?: string }
 
 /** Apply damage to one token, announce it the right way, and report what happened. */
-function applyDamageTo(cid: number, t: Row, x: DamageRequest) {
+function applyDamageTo(cid: number, t: Row, x: DamageRequest, attacker: Row | null = null) {
   const a = buildActor(t);
   const parts = (Array.isArray(x.parts) && x.parts.length ? x.parts : [{ amount: x.amount ?? 0, type: x.type ?? "" }]).slice(0, 8);
   const def = x.ignoreDefenses ? { resist: [], vuln: [], immune: [] } : { resist: a.resist, vuln: a.vuln, immune: a.immune };
-  let total = 0;
+  let total = 0, raw = 0;
   const notes: string[] = [];
   for (const part of parts) {
+    const n = clampInt(part?.amount, 0, 9999);
+    raw += x.half ? Math.floor(n / 2) : n;
     const adj = adjustDamage(clampInt(part?.amount, 0, 9999), String(part?.type ?? "").slice(0, 30), def, { half: !!x.half, magical: !!x.magical });
     total += adj.amount;
     if (adj.note) notes.push(adj.note);
@@ -381,7 +389,8 @@ function applyDamageTo(cid: number, t: Row, x: DamageRequest) {
   if (r.dead) addCondition(t, a.kind === "character" ? "Dead" : "Dead");
   const secret = hiddenFromPlayers(t);
   const typeText = parts.length === 1 && parts[0].type ? ` ${parts[0].type}` : "";
-  const sourceText = x.source ? ` from ${String(x.source).slice(0, 80)}` : "";
+  // Never name a hidden or fogged attacker in a message players read
+  const sourceText = x.source && !(attacker && unseenByPlayers(attacker)) ? ` from ${String(x.source).slice(0, 80)}` : "";
   const hpText = a.kind === "character" || !secret ? "" : ` (${r.hp}/${max} HP)`;
   // Players hear about their own side in full, and only that a visible monster fell. Numbers about monsters go to the DM.
   if (a.kind === "character") {
@@ -390,6 +399,10 @@ function applyDamageTo(cid: number, t: Row, x: DamageRequest) {
     postChat(cid, null, "text", { text: `💥 ${t.name} takes ${total}${typeText} damage${sourceText}${notes.length ? ` (${notes.join(", ")})` : ""}${hpText}.${r.dropped ? " Drops to 0." : ""}` }, dmIdOf(cid));
     if (r.dropped && !unseenByPlayers(t)) postChat(cid, null, "text", { text: `☠ ${t.name} is down.` });
   }
+  const action = x.action ? String(x.action).slice(0, 80) : undefined;
+  recordStat(cid, { kind: "damage", actor: attacker, target: t, action, amount: total, raw });
+  if (r.dead) recordStat(cid, { kind: a.kind === "character" ? "death" : "kill", actor: attacker, target: t, action });
+  else if (r.dropped) recordStat(cid, { kind: a.kind === "character" ? "down" : "kill", actor: attacker, target: t, action });
   let conc: { tokenId: number; dc: number; spell: string } | null = null;
   if (r.concentrationDC && String(t.concentrating)) {
     conc = { tokenId: t.id, dc: r.concentrationDC, spell: String(t.concentrating) };
@@ -399,7 +412,7 @@ function applyDamageTo(cid: number, t: Row, x: DamageRequest) {
   return { tokenId: t.id, name: t.name, character: a.kind === "character", dealt: total, hp: r.hp, max, temp: r.temp, notes: [...notes, ...r.notes], dropped: r.dropped, dead: r.dead, concentration: conc };
 }
 
-function healToken(cid: number, t: Row, amount: number, by: string | null = null) {
+function healToken(cid: number, t: Row, amount: number, by: string | null = null, healer: Row | null = null) {
   const a = buildActor(t);
   const n = Math.max(0, Math.round(amount) || 0);
   if (!n) throw new Error("Type an amount to heal");
@@ -407,16 +420,18 @@ function healToken(cid: number, t: Row, amount: number, by: string | null = null
   const h = healHp({ hp: a.hp ?? 0, max, temp: a.tempHp, deathSaves: a.deathSaves ?? undefined, isCharacter: a.kind === "character" }, n);
   writeHealth(t, { hp: h.hp, ...(h.deathSaves ? { deathSaves: h.deathSaves } : {}) });
   if (h.revived) { removeCondition(t, "Unconscious"); removeCondition(t, "Dead"); }
+  recordStat(cid, { kind: "heal", actor: healer, target: t, amount: h.hp - (a.hp ?? 0) });
   postChat(cid, null, "text", { text: `💚 ${by ? `${by} heals ${t.name} for` : `${t.name} regains`} ${h.hp - (a.hp ?? 0)} HP${a.kind === "character" || !hiddenFromPlayers(t) ? ` (HP ${h.hp}/${max})` : ""}${h.revived ? " and is back on their feet" : ""}.` }, hiddenFromPlayers(t) ? dmIdOf(cid) : null);
   return { hp: h.hp, max };
 }
 
-function giveTempHp(cid: number, t: Row, amount: number, by: string | null = null) {
+function giveTempHp(cid: number, t: Row, amount: number, by: string | null = null, healer: Row | null = null) {
   const a = buildActor(t);
   const n = Math.max(0, Math.round(amount) || 0);
   if (!n) throw new Error("Type an amount");
   const temp = gainTempHp(a.tempHp, n);
   writeHealth(t, { temp });
+  recordStat(cid, { kind: "temp", actor: healer, target: t, amount: temp - a.tempHp });
   postChat(cid, null, "text", { text: `🛡 ${by ? `${by} gives ${t.name}` : `${t.name} has`} ${temp} temporary HP${temp === a.tempHp ? " (they don't stack: the higher number is kept)" : ""}.` }, hiddenFromPlayers(t) ? dmIdOf(cid) : null);
   return { temp };
 }
@@ -431,6 +446,8 @@ function rollDeathSave(cid: number, t: Row, manual: unknown) {
   writeHealth(t, { deathSaves: { successes: res.successes, failures: res.failures }, ...(res.outcome === "revived" ? { hp: 1 } : {}) });
   if (res.outcome === "revived") removeCondition(t, "Unconscious");
   if (res.outcome === "dead") addCondition(t, "Dead");
+  recordStat(cid, { kind: "deathsave", actor: t, outcome: res.outcome });
+  if (res.outcome === "dead") recordStat(cid, { kind: "death", target: t, action: "failed death saves" });
   postChat(cid, null, "roll", { expression: r.expression, label: `${t.name}: death saving throw`, total: r.total, detail: `${r.detail} — ${res.text} (successes ${res.successes}/3, failures ${res.failures}/3)`, crit: r.crit, dice: r.dice, combat: { kind: "death", outcome: res.outcome } });
   return { ok: true, natural: r.natural, ...res };
 }
@@ -562,6 +579,7 @@ function handleRoll(d: SocketData, p: any) {
       const r = rollD20(a.toHit, mode, p.manual, extra);
       const outcome: AttackOutcome = resolveAttack(r.natural, r.total, targetActor?.ac ?? null);
       const hit = outcome === "hit" || outcome === "crit";
+      if (target) recordStat(cid, { kind: "attack", actor: t, target, action: a.name, outcome });
       // Optionally roll the damage straight away when it hits
       let dmg: ReturnType<typeof rollDamage> | null = null;
       if (p.withDamage && hit && a.damage?.length) dmg = rollDamage(upcastParts(a, p.slot), outcome === "crit", p.manualDamage);
@@ -571,7 +589,7 @@ function handleRoll(d: SocketData, p: any) {
         ...(d.isDM && whisper != null && targetActor?.ac != null ? { ac: targetActor.ac } : {}),
         ...(dmg ? { damage: { total: dmg.total, parts: dmg.parts, crit: outcome === "crit" } } : {}),
         magical: !!a.magical, melee: !!a.melee,
-        ...(dmg && target ? { apply: { tokenIds: [target.id], parts: dmg.parts, magical: !!a.magical, crit: outcome === "crit", source: `${who}'s ${a.name}` } } : {}),
+        ...(dmg && target ? { apply: { tokenIds: [target.id], parts: dmg.parts, magical: !!a.magical, crit: outcome === "crit", source: `${who}'s ${a.name}`, attackerId: t.id, action: a.name } } : {}),
       };
       const advTxt = mode !== "normal" && !r.typed ? (mode === "adv" ? " (advantage)" : " (disadvantage)") : "";
       base({ ...r, detail: `${r.detail}${advTxt}${dmg ? ` → ${dmg.total} damage: ${dmg.detail}` : ""}` }, `${who}: ${a.name} attack${target ? ` → ${target.name}` : ""}`, combat);
@@ -587,7 +605,7 @@ function handleRoll(d: SocketData, p: any) {
       const dmg = rollDamage(upcastParts(a, p.slot), crit, p.manual, typeof p.extraDice === "string" && /^[+-]\d+d\d+$/i.test(p.extraDice) ? p.extraDice : "");
       const combat = {
         kind: "damage", actor: who, action: a.name, crit, total: dmg.total, parts: dmg.parts, targets: targets.map((x) => ({ id: x.id, name: x.name })),
-        ...(targets.length ? { apply: { tokenIds: targets.map((x) => x.id), parts: dmg.parts, magical: !!a.magical, crit, source: `${who}'s ${a.name}` } } : {}),
+        ...(targets.length ? { apply: { tokenIds: targets.map((x) => x.id), parts: dmg.parts, magical: !!a.magical, crit, source: `${who}'s ${a.name}`, attackerId: t.id, action: a.name } } : {}),
       };
       base({ total: dmg.total, detail: dmg.detail, expression: crit ? "dice doubled for the critical hit" : "dice", dice: dmg.dice }, `${who}: ${a.name} damage${crit ? " (critical!)" : ""}`, combat);
       return { ok: true, total: dmg.total, parts: dmg.parts, crit };
@@ -616,7 +634,8 @@ function handleRoll(d: SocketData, p: any) {
       const showNumbers = d.isDM && whisper != null;
       const lines = rows.map((r) => (r.monster && !showNumbers ? `${r.name}: ${r.success ? "✓ saves" : "✗ fails"}` : `${r.name}: ${r.total} (${r.natural}${r.typed ? ", typed in" : ""}) ${r.success ? "✓ saves" : "✗ fails"}`));
       const shownRows = rows.map(({ monster, ...r }) => (monster && !showNumbers ? { ...r, natural: null, total: null, typed: false } : r));
-      const apply = dmg ? { tokenIds: rows.map((r) => r.id), parts: dmg.parts, magical: !!a.magical, crit: false, source: `${who}'s ${a.name}`, halfFor: rows.filter((r) => r.success && a.save!.half).map((r) => r.id), noneFor: rows.filter((r) => r.success && !a.save!.half).map((r) => r.id) } : undefined;
+      for (const r of rows) recordStat(cid, { kind: "save", actor: t, target: targets.find((x) => x.id === r.id), action: a.name, outcome: r.success ? "success" : "fail" });
+      const apply = dmg ? { tokenIds: rows.map((r) => r.id), parts: dmg.parts, magical: !!a.magical, crit: false, source: `${who}'s ${a.name}`, attackerId: t.id, action: a.name, halfFor: rows.filter((r) => r.success && a.save!.half).map((r) => r.id), noneFor: rows.filter((r) => r.success && !a.save!.half).map((r) => r.id) } : undefined;
       const combat = { kind: "saveall", actor: who, action: a.name, dc: a.save.dc, ability: a.save.ability, half: a.save.half, rows: shownRows, ...(dmg ? { total: dmg.total, parts: dmg.parts } : {}), ...(apply ? { apply } : {}) };
       base({ total: dmg?.total ?? a.save.dc, detail: `${dmg ? `${dmg.detail}. ` : ""}DC ${a.save.dc} ${ABILITY_LABEL(a.save.ability)} save — ${lines.join("; ")}`, expression: dmg ? "damage" : `DC ${a.save.dc}`, dice: dmg?.dice ?? [] }, `${who}: ${a.name} (DC ${a.save.dc} ${a.save.ability.toUpperCase()} save)`, combat);
       return { ok: true, rows: shownRows, total: dmg?.total, parts: dmg?.parts, apply, spellSlot: p.slot };

@@ -359,3 +359,27 @@ export function dmNotesText(characterId: number): string {
 }
 
 addColumn("character_suggestions", "edited_at", "TEXT");
+
+// Encounter stats: one row per fight, one row per thing that happened in it
+db.exec(`
+CREATE TABLE IF NOT EXISTS fights (
+  id INTEGER PRIMARY KEY,
+  campaign_id INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+  name TEXT NOT NULL DEFAULT '',
+  started_at TEXT NOT NULL DEFAULT (datetime('now')),
+  ended_at TEXT,
+  shared INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_fights_campaign ON fights(campaign_id);
+CREATE TABLE IF NOT EXISTS fight_events (
+  id INTEGER PRIMARY KEY,
+  fight_id INTEGER NOT NULL REFERENCES fights(id) ON DELETE CASCADE,
+  at TEXT NOT NULL DEFAULT (datetime('now')),
+  round INTEGER NOT NULL DEFAULT 0,
+  kind TEXT NOT NULL,
+  actor_token_id INTEGER, actor_name TEXT, actor_character_id INTEGER, actor_side TEXT, actor_secret INTEGER NOT NULL DEFAULT 0,
+  target_token_id INTEGER, target_name TEXT, target_character_id INTEGER, target_side TEXT, target_secret INTEGER NOT NULL DEFAULT 0,
+  action TEXT, amount INTEGER NOT NULL DEFAULT 0, raw INTEGER NOT NULL DEFAULT 0, outcome TEXT, manual INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_fight_events ON fight_events(fight_id);
+`);

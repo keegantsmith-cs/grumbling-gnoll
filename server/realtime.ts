@@ -6,7 +6,8 @@ import { COOKIE, campaignRole, userFromToken } from "./auth.ts";
 import { describeRoll, diceList, rollDice } from "../shared/dice.ts";
 import { derive, normalizeCharacter } from "../shared/character.ts";
 import { discordChat, discordCombatEnd, discordTurn } from "./discord.ts";
-import { publicHealth, registerCombat, turnChanged } from "./combat.ts";
+import { publicHealth, registerCombat, turnChanged, loadSheet } from "./combat.ts";
+import { recordStat, ensureEncounter, endEncounter } from "./stats.ts";
 import type { MonsterCombat } from "../shared/combat.ts";
 
 let io: Server;
@@ -427,6 +428,15 @@ export function initRealtime(server: HttpServer) {
       }
       const keys = Object.keys(fields);
       if (!keys.length) return;
+      // HP typed in by hand still counts in the encounter stats (no attacker or healer known)
+      if (typeof fields.hp === "number") {
+        const before: number | null = t.character_id ? loadSheet(t.character_id)?.data.hp.current ?? t.hp : t.hp;
+        const after = fields.hp;
+        if (before != null && after !== before) {
+          recordStat(d.campaignId, { kind: after < before ? "damage" : "heal", target: t, amount: Math.abs(after - before), manual: true });
+          if (after === 0 && before > 0) recordStat(d.campaignId, { kind: t.character_id ? "down" : "kill", target: t, manual: true });
+        }
+      }
       run(`UPDATE tokens SET ${keys.map((k) => `${k} = ?`).join(", ")} WHERE id = ?`, ...keys.map((k) => fields[k]), t.id);
       // Showing or hiding a token does the same to its place in the turn order
       if (fields.hidden !== undefined && fields.hidden !== t.hidden) {
@@ -581,9 +591,13 @@ export function initRealtime(server: HttpServer) {
         if (isDownedMonster(state.entries[state.turn], d.campaignId)) { state.turn = startTurn; state.round = startRound; }
       } else if (p.op === "clear") {
         if (state.entries.length) discordCombatEnd(d.campaignId);
+        // Clearing the turn order ends the fight's stats
+        if (endEncounter(d.campaignId) != null) notify(d.campaignId, "fights");
         state.entries = []; state.turn = 0; state.round = 1;
       }
       run("UPDATE campaigns SET initiative = ? WHERE id = ?", JSON.stringify(state), d.campaignId);
+      // Rolling into the turn order starts the fight's stats
+      if ((p.op === "roll" || p.op === "add") && state.entries.length) ensureEncounter(d.campaignId);
       broadcastInitiative(d.campaignId);
       // Reminders: effects that wear off, death saves, recharge rolls
       if (p.op === "next" && state.entries.length) turnChanged(d.campaignId, { prev: prevEntry, prevRound, cur: state.entries[state.turn], round: state.round });
@@ -651,6 +665,7 @@ export function addMonsterTokens(campaignId: number, userId: number, m: MonsterD
   if (m.initiative && m.initiative !== "none") {
     state.entries.sort((a, b) => b.init - a.init || (b.dex ?? 0) - (a.dex ?? 0));
     run("UPDATE campaigns SET initiative = ? WHERE id = ?", JSON.stringify(state), campaignId);
+    ensureEncounter(campaignId);
     postChat(campaignId, null, "text", { text: `🎲 Initiative rolled for ${count} × ${m.name}${groupInit != null ? ` (as a group: ${groupInit})` : ""}.` }, dmId);
     broadcastInitiative(campaignId);
   }

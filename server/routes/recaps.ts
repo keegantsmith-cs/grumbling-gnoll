@@ -4,6 +4,7 @@ import { requireUser } from "../auth.ts";
 import { campaignAccess, campaignAccessById, campaignContext, HttpError, num, publicCampaignContext } from "../helpers.ts";
 import { notify, postChat } from "../realtime.ts";
 import { aiEnabled, writeSessionRecap } from "../ai.ts";
+import { statsForRecap } from "./stats.ts";
 
 export const recapRoutes = Router();
 recapRoutes.use(requireUser);
@@ -52,7 +53,24 @@ recapRoutes.post("/campaigns/:id/recaps", async (req, res) => {
   const hours = range === "6h" ? 6 : range === "24h" ? 24 : range === "7d" ? 168 : null;
   const log = chatLog(id, range === "since-last" ? last : 0, hours);
   if (log.count < 3 && !String(req.body?.extra ?? "").trim()) throw new HttpError(400, "There isn't enough chat in that time to recap. Pick a longer range or add your own notes.");
-  const recap = await writeSessionRecap(publicCampaignContext(id), campaignContext(id), req.user!.id, { publicText: log.publicText, fullText: log.text || "(no chat)" }, String(req.body?.extra ?? "").slice(0, 4000));
+  let publicText = log.publicText, fullText = log.text || "(no chat)";
+  // Optional: the fights' numbers (most damage, top healer...). Players' recap gets the player-safe version.
+  if (req.body?.includeStats) {
+    const lastAt = one("SELECT MAX(created_at) AS at FROM session_recaps WHERE campaign_id = ?", id)?.at ?? null;
+    const since = range === "since-last" ? lastAt : hours ? one("SELECT datetime('now', ?) AS at", `-${hours} hours`)!.at : null;
+    const st = statsForRecap(id, since);
+    if (st.count) {
+      publicText += `
+
+Encounter stats (mention a few highlights, don't list every number):
+${st.publicText}`;
+      fullText += `
+
+Encounter stats:
+${st.fullText}`;
+    }
+  }
+  const recap = await writeSessionRecap(publicCampaignContext(id), campaignContext(id), req.user!.id, { publicText, fullText }, String(req.body?.extra ?? "").slice(0, 4000));
   const r = run("INSERT INTO session_recaps (campaign_id, title, player_recap, dm_notes, last_chat_id) VALUES (?,?,?,?,?)", id, recap.title.slice(0, 200), recap.player_recap, recap.dm_notes, log.lastId);
   res.json({ id: Number(r.lastInsertRowid) });
 });
