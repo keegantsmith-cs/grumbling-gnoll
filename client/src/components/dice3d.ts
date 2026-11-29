@@ -197,7 +197,7 @@ interface Throw {
   dice: DieRun[]; frames: number; start: number; settledAt: number | null; impacts: { frame: number; strength: number }[]; nextImpact: number;
   who: string; banner: string; total: string; crit?: string; effect?: "nat20" | "nat1"; critDie?: DieRun; light?: THREE.PointLight;
 }
-interface Particle { x: number; y: number; vx: number; vy: number; life: number; max: number; color: string; size: number; kind: "spark" | "smoke" }
+interface Particle { x: number; y: number; vx: number; vy: number; life: number; max: number; color: string; size: number; kind: "spark" | "smoke" | "flame" | "ember"; seed?: number }
 
 let renderer: THREE.WebGLRenderer | null = null;
 let scene: THREE.Scene, camera: THREE.PerspectiveCamera, overlay: HTMLCanvasElement, octx: CanvasRenderingContext2D;
@@ -328,17 +328,20 @@ function simulate(dice: { sides: number; value: number; kept: boolean }[], size:
     if (frame > 40 && bodies.every((b) => b.sleepState === CANNON.Body.SLEEPING || (b.velocity.length() < 0.15 && b.angularVelocity.length() < 0.25))) { if (++quiet > 8) break; } else quiet = 0;
   }
   const frames = Math.min(frame + 1, MAX_FRAMES);
-  // which face (or, on a d4, which corner) ended up on top
+  // Which face (or, on a d4, which corner) ended up facing the viewer. The camera looks down at a slant, so on dice
+  // with many faces (a d20) the face pointing straight up isn't always the one you see best; use the one facing the camera.
   const tops = bodies.map((b, i) => {
     const shape = shapeFor(dice[i].sides);
     const q = new THREE.Quaternion(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w);
+    const view = CAM.clone().sub(new THREE.Vector3(b.position.x, b.position.y, b.position.z)).normalize();
     if (shape.sides === 4) {
+      // a d4 is read from the corner pointing up
       let best = 0, by = -Infinity;
       shape.verts.forEach((p, k) => { const y = new THREE.Vector3(...p).applyQuaternion(q).y; if (y > by) { by = y; best = k; } });
       return best;
     }
     let best = 0, bd = -Infinity;
-    shape.normals.forEach((n, k) => { const y = new THREE.Vector3(...n).applyQuaternion(q).y; if (y > bd) { bd = y; best = k; } });
+    shape.normals.forEach((n, k) => { const d = new THREE.Vector3(...n).applyQuaternion(q).dot(view); if (d > bd) { bd = d; best = k; } });
     return best;
   });
   return { rec, frames, tops, impacts };
@@ -448,7 +451,9 @@ function tick(now: number) {
       t.critDie.mats.forEach((m) => m.emissive.copy(c).multiplyScalar((t.effect === "nat20" ? 0.55 : 0.4) * pulse * fade));
       if (t.light) t.light.intensity = 60 * pulse * fade;
     }
-    if (t.settledAt) drawBanner(t, since, fade);
+    // a natural 20 bursts into flame and keeps burning until it fades
+    if (t.effect === "nat20" && t.critDie && t.settledAt && fade > 0.05) burn(t.critDie, dt, since, fade);
+    if (t.settledAt) banners.push(() => drawBanner(t, since, fade));
   }
   // camera shake on a natural 1
   if (shake > 0) {
@@ -465,10 +470,41 @@ function tick(now: number) {
     g.addColorStop(1, `rgba(${flash.color},${0.45 * k})`);
     octx.fillStyle = g; octx.fillRect(0, 0, W, H);
   }
-  // sparks and smoke
+  // sparks, smoke and fire
   particles = particles.filter((p) => (p.life += dt) < p.max);
+  // fire glows: overlapping flames add up to white-hot in the middle
+  octx.globalCompositeOperation = "lighter";
+  for (const p of particles) {
+    if (p.kind !== "flame" && p.kind !== "ember") continue;
+    const life = p.life / p.max, k = 1 - life;
+    p.x += (p.vx + Math.sin(p.life * 9 + (p.seed ?? 0)) * 38) * dt;
+    p.y += p.vy * dt;
+    p.vy *= Math.pow(0.6, dt);
+    if (p.kind === "ember") {
+      octx.globalAlpha = k;
+      octx.fillStyle = life < 0.5 ? "#fff1b0" : "#ff8a2a";
+      octx.beginPath(); octx.arc(p.x, p.y, p.size * (0.4 + k * 0.6), 0, Math.PI * 2); octx.fill();
+      continue;
+    }
+    const r = p.size * (0.35 + k * 0.65);
+    const core = life < 0.25 ? "255,244,190" : life < 0.55 ? "255,170,50" : "235,70,20";
+    const g = octx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+    g.addColorStop(0, `rgba(${core},${0.55 * k})`);
+    g.addColorStop(0.45, `rgba(255,110,20,${0.32 * k})`);
+    g.addColorStop(1, "rgba(160,20,0,0)");
+    octx.globalAlpha = 1;
+    octx.fillStyle = g;
+    // flames are taller than they are wide
+    octx.save(); octx.translate(p.x, p.y); octx.scale(0.75, 1.25); octx.translate(-p.x, -p.y);
+    octx.beginPath(); octx.arc(p.x, p.y, r, 0, Math.PI * 2); octx.fill();
+    octx.restore();
+  }
+  octx.globalCompositeOperation = "source-over";
+  for (const b of banners) b();
+  banners.length = 0;
   for (const p of particles) {
     const k = 1 - p.life / p.max;
+    if (p.kind === "flame" || p.kind === "ember") continue;
     if (p.kind === "spark") {
       p.vy += 700 * dt; p.vx *= 0.985; p.x += p.vx * dt; p.y += p.vy * dt;
       octx.fillStyle = p.color; octx.globalAlpha = k;
@@ -483,6 +519,28 @@ function tick(now: number) {
   renderer!.render(scene, camera);
   if (throws.length || particles.length) raf = requestAnimationFrame(tick);
   else { raf = 0; renderer!.domElement.style.display = "none"; overlay.style.display = "none"; }
+}
+
+const banners: (() => void)[] = [];
+let flameDebt = 0;
+
+/** Flames licking up around a die: a ring at its base plus tongues over the top, with embers floating off. */
+function burn(die: DieRun, dt: number, since: number, fade: number) {
+  const c = toScreen(die.mesh.position);
+  const edge = toScreen(die.mesh.position.clone().add(new THREE.Vector3(1.5 * die.mesh.scale.x, 0, 0)));
+  const r = Math.max(18, Math.abs(edge.x - c.x));
+  // a big whoosh as it lands, then a steady burn
+  const rate = (since < 350 ? 520 : 200) * fade * Math.min(1.6, r / 40);
+  flameDebt += rate * dt;
+  while (flameDebt >= 1) {
+    flameDebt--;
+    // flames ring the die (not on top of it), so the die and its 20 stay visible inside the fire
+    const a = Math.random() * Math.PI * 2;
+    const x = c.x + Math.cos(a) * r * (1.05 + Math.random() * 0.25);
+    const y = c.y + Math.sin(a) * r * 0.55 + r * 0.25;
+    particles.push({ x, y, vx: (x - c.x) * 0.15, vy: -(100 + Math.random() * 140) * (r / 40), life: 0, max: 0.4 + Math.random() * 0.4, color: "", size: r * (0.3 + Math.random() * 0.25), kind: "flame", seed: Math.random() * 6.3 });
+    if (Math.random() < 0.06) particles.push({ x, y: y - r * 0.4, vx: (Math.random() - 0.5) * 50, vy: -(160 + Math.random() * 180), life: 0, max: 0.9 + Math.random() * 0.9, color: "", size: 1.6 + Math.random() * 2, kind: "ember", seed: Math.random() * 6.3 });
+  }
 }
 
 function drawBanner(t: Throw, since: number, fade: number) {
