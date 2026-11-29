@@ -417,3 +417,15 @@ table.list.stats-table td:not(:first-child), table.list.stats-table th:not(:firs
 .stats-highlights { margin: 4px 0 8px; padding-left: 18px; font-size: 13px; }
 .stats-current { border-color: var(--gold); }
 .stats-enc { padding: 10px; }
+
+/* Compendium stat block form */
+.stat-form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0 12px; }
+.stat-form-wide { grid-column: 1 / -1; }
+.stat-form-abilities { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+.stat-form-abilities label { text-align: center; font-weight: 700; }
+.stat-form-abilities input { text-align: center; }
+.stat-form-list { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin: 0 0 10px; }
+.stat-form-list legend { padding: 0 6px; color: var(--gold); font-weight: 700; }
+.stat-form-item { border-bottom: 1px dashed var(--line); padding: 6px 0; }
+.stat-form-item:last-of-type { border-bottom: 0; }
+@media (max-width: 600px) { .stat-form-abilities { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

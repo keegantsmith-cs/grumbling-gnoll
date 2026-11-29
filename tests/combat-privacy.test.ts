@@ -243,10 +243,13 @@ test("targets: a player can't aim at hidden tokens, tokens in fog, or tokens on 
   const combat = await import("../server/combat.ts");
   process.env.DATA_DIR = dataDir;
   assert.equal(has(combat.narrationFacts(campaignId, { kind: "kill", attackerId: samTokenId, targetId: goblinId }), "Goblin"), false);
-  // the DM "dashing" with a goblin in the fog doesn't announce it to the players
+  // the DM "dashing" (or attacking) with a goblin in the fog doesn't announce it to the players
+  const before = S.all("chat").length;
   D.s.emit("combat:do", { tokenId: goblinId, key: "dash" });
+  const scim = (await D.ask("combat:actor", { tokenId: goblinId })).actor.actions.find((a: any) => a.name === "Scimitar").id;
+  await D.ask("combat:roll", { tokenId: goblinId, kind: "attack", actionId: scim, targetId: samTokenId, manual: 15, withDamage: true });
   await pause();
-  assert.equal(has(sharedChat(S), "Goblin"), false);
+  assert.equal(has(S.all("chat").slice(before), "Goblin"), false);
   await dm.patch(`/maps/${mapId}`, { fogEnabled: false });
   close(S, D);
 });
@@ -272,11 +275,16 @@ test("rolls: saving throws against monsters show only saved/failed to players, a
   const gobRow = secret.rows.find((r: any) => r.id === goblinId);
   assert.equal(gobRow.natural, 12);
   await pause();
-  assert.equal(has(sharedChat(S), "Fire Breath"), false);
+  // players aren't sent the roll, only a plain line with the result (no monster save numbers)
+  assert.equal(sharedChat(S).some((m: any) => m.kind === "roll" && has(m.body, "Fire Breath")), false);
+  const told = sharedChat(S).filter((m: any) => m.kind === "text" && has(m.body, "Fire Breath")).pop();
+  assert.ok(told);
+  assert.match(told.body.text, /Goblin (✓ saves|✗ fails)/);
+  assert.equal(/Goblin: \d|\(12/.test(told.body.text), false);
   // shown to the table: the goblin's dice and total stay with the DM, the PC's are shown
   const shown = await D.ask("combat:roll", { tokenId: dragonId, kind: "saveall", actionId: breath.id, targetIds: [goblinId, samTokenId], show: true, manualSaves: { [goblinId]: 12, [samTokenId]: 9 } });
-  await waitFor(() => has(S.all("chat"), "Fire Breath"));
-  const body = S.all("chat").find((m) => has(m.body, "Fire Breath")).body;
+  await waitFor(() => S.all("chat").some((m) => m.kind === "roll" && has(m.body, "Fire Breath")));
+  const body = S.all("chat").find((m) => m.kind === "roll" && has(m.body, "Fire Breath")).body;
   const g = body.combat.rows.find((r: any) => r.id === goblinId), m = body.combat.rows.find((r: any) => r.id === samTokenId);
   assert.equal(g.total, null); assert.equal(g.natural, null);
   assert.equal(m.natural, 9);
@@ -331,7 +339,9 @@ test("damage and reminders: monster numbers only to the DM, characters' numbers 
   await D.ask("combat:apply", { msgId: withApply.id, targets: [{ tokenId: samTokenId, amount: 1 }] });
   await pause();
   assert.equal(S.all("chat:update").length, before);
-  assert.equal(has(S.events, "Scimitar"), false);
+  // (players do get the plain "Goblin attacks Mirabel with Scimitar: a critical hit!" line, but never the roll or its update)
+  assert.equal(has(S.all("chat:update"), "Scimitar"), false);
+  assert.equal(S.all("chat").some((m) => m.kind === "roll" && has(m.body, "Scimitar")), false);
   D.s.emit("initiative", { op: "clear" });
   close(D, S, J);
 });

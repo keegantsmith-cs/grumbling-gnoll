@@ -54,7 +54,7 @@ function MapImporter({ m, campaignId, close, done }: { m: AdvMap; campaignId: nu
   const [cells, setCells] = useState(m.cellsAcross || 0);
   const [busy, setBusy] = useState(false);
 
-  const pos = (e: React.MouseEvent) => {
+  const pos = (e: React.PointerEvent) => {
     const r = imgRef.current!.getBoundingClientRect();
     return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) };
   };
@@ -88,11 +88,12 @@ function MapImporter({ m, campaignId, close, done }: { m: AdvMap; campaignId: nu
     <div style={{ position: "fixed", inset: 0, background: "#000c", zIndex: 150, display: "grid", placeItems: "center", padding: 16 }}>
       <div className="card" style={{ maxWidth: 1100, width: "100%", maxHeight: "95vh", overflow: "auto", marginBottom: 0 }}>
         <div className="row"><h2 className="grow" style={{ margin: 0 }}>Add map from page {m.page}</h2><button className="small" onClick={close}>✕</button></div>
-        <p className="muted">Drag a box around the map to cut out the rest of the page, or leave it to use the whole page.</p>
-        <div style={{ position: "relative", display: "inline-block", maxWidth: "100%", userSelect: "none", cursor: "crosshair" }}
-          onMouseDown={(e) => { const p = pos(e); setDrag(p); setSel({ x: p.x, y: p.y, w: 0, h: 0 }); }}
-          onMouseMove={(e) => { if (!drag) return; const p = pos(e); setSel({ x: Math.min(drag.x, p.x), y: Math.min(drag.y, p.y), w: Math.abs(p.x - drag.x), h: Math.abs(p.y - drag.y) }); }}
-          onMouseUp={() => setDrag(null)} onMouseLeave={() => setDrag(null)}>
+        <p className="muted">Drag a box around the map (with the mouse or your finger) to cut out the rest of the page, or leave it to use the whole page.</p>
+        {/* Pointer events work for mouse, finger and pen alike; touch-action stops the page scrolling while you drag a box */}
+        <div style={{ position: "relative", display: "inline-block", maxWidth: "100%", userSelect: "none", cursor: "crosshair", touchAction: "none" }}
+          onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); const p = pos(e); setDrag(p); setSel({ x: p.x, y: p.y, w: 0, h: 0 }); }}
+          onPointerMove={(e) => { if (!drag) return; const p = pos(e); setSel({ x: Math.min(drag.x, p.x), y: Math.min(drag.y, p.y), w: Math.abs(p.x - drag.x), h: Math.abs(p.y - drag.y) }); }}
+          onPointerUp={() => setDrag(null)} onPointerCancel={() => setDrag(null)}>
           <img ref={imgRef} src={`/api/adventures/${m.adventureId}/page/${m.page}`} alt={`Page ${m.page} of the adventure`} draggable={false} onLoad={() => setLoaded(true)} onError={() => toast("Couldn't load that page")}
             style={{ maxWidth: "100%", maxHeight: "60vh", display: "block" }} />
           {!loaded && <div className="muted" style={{ padding: 40 }}>Drawing the page...</div>}

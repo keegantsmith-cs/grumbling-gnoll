@@ -7,7 +7,7 @@ import { Recaps } from "../components/Recaps";
 export function Settings({ campaign, reload }: { campaign: Campaign; reload: () => void }) {
   const { toast } = useStatus();
   const users = useLoad<any[]>(campaign.isDM ? "/users" : null);
-  const [f, setF] = useState({ name: campaign.name, description: campaign.description, rulesVersion: campaign.rulesVersion, dmNotes: campaign.dmNotes ?? "" });
+  const [f, setF] = useState({ name: campaign.name, description: campaign.description, rulesVersion: campaign.rulesVersion, showMonsterResults: campaign.showMonsterResults, dmNotes: campaign.dmNotes ?? "" });
 
   if (!campaign.isDM) {
     return (
@@ -46,6 +46,10 @@ export function Settings({ campaign, reload }: { campaign: Campaign; reload: () 
             <option value="2014">5e (2014 rules)</option><option value="2024">5e (2024 rules)</option>
           </select></label>
         </div>
+        <label className="inline" style={{ marginBottom: 10 }}>
+          <input type="checkbox" checked={f.showMonsterResults} onChange={(e) => setF({ ...f, showMonsterResults: e.target.checked })} />
+          Tell players what my monsters' attacks did (hit or miss, and the damage), while my dice, monster AC and HP stay hidden
+        </label>
         <label>Description (players see this)<textarea value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></label>
         <label>
           Private DM notes: your world, factions, NPCs the party has met, what happened last session. The AI assistant reads these so its suggestions fit your campaign. Players never see them.

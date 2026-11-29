@@ -91,7 +91,8 @@ export function publicHealth(t: Row, isDM: boolean) {
     tempHp: sheet ? sheet.data.hp.temp ?? 0 : isDM || !monster ? Number(t.temp_hp) || 0 : 0,
   };
   if (isDM || !monster) {
-    out.ac = sheet ? sheet.dv.ac : t.ac ?? (isDM ? monsterData(t)?.ac ?? null : null);
+    // A monster's AC stays with the DM, even when the DM hands the monster to a player to run
+    out.ac = sheet ? sheet.dv.ac : isDM ? t.ac ?? monsterData(t)?.ac ?? null : null;
     out.concentrating = t.concentrating || "";
     if (sheet && (hp ?? 1) <= 0) out.deathSaves = sheet.data.deathSaves;
   }
@@ -229,7 +230,11 @@ export function registerCombat(socket: Socket) {
     return t;
   };
 
-  socket.on("combat:actor", (p: any, ack: unknown) => guard(ack, () => ({ actor: buildActor(mine(p)) })));
+  socket.on("combat:actor", (p: any, ack: unknown) => guard(ack, () => {
+    const actor = buildActor(mine(p));
+    // A player running a monster for the DM gets its attacks, but not its AC (the DM's decision: monster AC is DM-only)
+    return { actor: !d.isDM && actor.kind === "monster" ? { ...actor, ac: null } : actor };
+  }));
   socket.on("combat:roll", (p: any, ack: unknown) => guard(ack, () => handleRoll(d, p ?? {})));
 
   // "Dash", "Dodge"... announced in chat so everyone knows what was chosen. Dodge is remembered until your next turn.
@@ -328,6 +333,22 @@ export function registerCombat(socket: Socket) {
     return { ok: true };
   }));
 }
+
+/**
+ * The DM's monster rolls are hidden, but players may still hear what happened: "Goblin attacks Mirabel: hits! 6 slashing damage."
+ * No dice, totals, AC or bonuses. Never about a hidden or fogged attacker, and only if the DM leaves this on in Settings.
+ */
+function tellPlayers(cid: number, attacker: Row, whisper: number | null, d: SocketData, text: string) {
+  if (whisper == null || !d.isDM) return; // the roll itself was already public
+  if (unseenByPlayers(attacker)) return;
+  if (one("SELECT show_monster_results FROM campaigns WHERE id = ?", cid)?.show_monster_results === 0) return;
+  postChat(cid, null, "text", { text });
+}
+const seenName = (t: Row | null | undefined) => (t && !unseenByPlayers(t) ? String(t.name) : "someone");
+const typesText = (parts: { amount: number; type: string }[]) => {
+  const types = [...new Set(parts.map((p) => p.type).filter(Boolean))];
+  return types.length ? ` ${types.join(" and ")}` : "";
+};
 
 /** Monsters and hidden tokens keep their business between the DM and the dice. */
 const hiddenFromPlayers = (t: Row) => !!t.hidden || (!t.character_id && !t.controlled_by);
@@ -594,6 +615,10 @@ function handleRoll(d: SocketData, p: any) {
       const advTxt = mode !== "normal" && !r.typed ? (mode === "adv" ? " (advantage)" : " (disadvantage)") : "";
       base({ ...r, detail: `${r.detail}${advTxt}${dmg ? ` → ${dmg.total} damage: ${dmg.detail}` : ""}` }, `${who}: ${a.name} attack${target ? ` → ${target.name}` : ""}`, combat);
       if (dmg) base({ total: dmg.total, detail: dmg.detail, expression: "damage", dice: dmg.dice }, `${who}: ${a.name} damage${outcome === "crit" ? " (critical!)" : ""}`);
+      if (target && outcome !== "unknown") {
+        const what = outcome === "crit" ? "a critical hit!" : outcome === "hit" ? "hits!" : outcome === "fumble" ? "a clumsy miss (natural 1)." : "misses.";
+        tellPlayers(cid, t, whisper, d, `⚔ ${who} attacks ${seenName(target)} with ${a.name}: ${what}${dmg ? ` ${dmg.total}${typesText(dmg.parts)} damage.` : ""}`);
+      }
       return { ok: true, outcome, natural: r.natural, total: r.total, targetId: target?.id ?? null, damage: dmg ? { total: dmg.total, parts: dmg.parts } : undefined, spellSlot: p.slot };
     }
 
@@ -608,6 +633,7 @@ function handleRoll(d: SocketData, p: any) {
         ...(targets.length ? { apply: { tokenIds: targets.map((x) => x.id), parts: dmg.parts, magical: !!a.magical, crit, source: `${who}'s ${a.name}`, attackerId: t.id, action: a.name } } : {}),
       };
       base({ total: dmg.total, detail: dmg.detail, expression: crit ? "dice doubled for the critical hit" : "dice", dice: dmg.dice }, `${who}: ${a.name} damage${crit ? " (critical!)" : ""}`, combat);
+      tellPlayers(cid, t, whisper, d, `💥 ${who}'s ${a.name}${crit ? " (critical hit)" : ""}: ${dmg.total}${typesText(dmg.parts)} damage${targets.length ? ` to ${targets.map(seenName).join(", ")}` : ""}.`);
       return { ok: true, total: dmg.total, parts: dmg.parts, crit };
     }
 
@@ -638,6 +664,7 @@ function handleRoll(d: SocketData, p: any) {
       const apply = dmg ? { tokenIds: rows.map((r) => r.id), parts: dmg.parts, magical: !!a.magical, crit: false, source: `${who}'s ${a.name}`, attackerId: t.id, action: a.name, halfFor: rows.filter((r) => r.success && a.save!.half).map((r) => r.id), noneFor: rows.filter((r) => r.success && !a.save!.half).map((r) => r.id) } : undefined;
       const combat = { kind: "saveall", actor: who, action: a.name, dc: a.save.dc, ability: a.save.ability, half: a.save.half, rows: shownRows, ...(dmg ? { total: dmg.total, parts: dmg.parts } : {}), ...(apply ? { apply } : {}) };
       base({ total: dmg?.total ?? a.save.dc, detail: `${dmg ? `${dmg.detail}. ` : ""}DC ${a.save.dc} ${ABILITY_LABEL(a.save.ability)} save — ${lines.join("; ")}`, expression: dmg ? "damage" : `DC ${a.save.dc}`, dice: dmg?.dice ?? [] }, `${who}: ${a.name} (DC ${a.save.dc} ${a.save.ability.toUpperCase()} save)`, combat);
+      tellPlayers(cid, t, whisper, d, `🐉 ${who} uses ${a.name} (DC ${a.save.dc} ${ABILITY_LABEL(a.save.ability)} save)${dmg ? `: ${dmg.total}${typesText(dmg.parts)} damage${a.save.half ? ", half on a save" : ""}` : ""}. ${rows.filter((r) => { const x = targets.find((tt) => tt.id === r.id); return x && !unseenByPlayers(x); }).map((r) => `${r.name} ${r.success ? "✓ saves" : "✗ fails"}`).join("; ")}`.trim());
       return { ok: true, rows: shownRows, total: dmg?.total, parts: dmg?.parts, apply, spellSlot: p.slot };
     }
 

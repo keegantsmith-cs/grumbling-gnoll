@@ -4,6 +4,7 @@ import { activate, useLoad, useStatus } from "../hooks";
 import type { Campaign } from "./Campaign";
 import { EntryView } from "../components/StatBlock";
 import { Duplicates } from "../components/Duplicates";
+import { StatForm } from "../components/StatForm";
 
 const KIND_LABEL: Record<string, string> = { monster: "Monsters", item: "Magic items", npc: "NPCs", note: "Notes & handouts" };
 
@@ -92,6 +93,16 @@ function EntryEditor({ campaign, entry, close, onDelete }: { campaign: Campaign;
   const [statJson, setStatJson] = useState(entry.data.statblock ? JSON.stringify(entry.data.statblock, null, 2) : "");
   const [statRequest, setStatRequest] = useState("");
   const [making, setMaking] = useState(false);
+  // The form is the normal way to edit; "Edit as text" is there for unusual stat blocks
+  const [raw, setRaw] = useState(false);
+  const toggleRaw = () => {
+    if (!raw) { setJson(JSON.stringify(data, null, 2)); setStatJson(data.statblock ? JSON.stringify(data.statblock, null, 2) : ""); setRaw(true); return; }
+    try {
+      let d = isStruct ? JSON.parse(json) : data;
+      if (entry.kind === "npc") d = statJson.trim() ? { ...d, statblock: JSON.parse(statJson) } : (({ statblock: _s, ...rest }) => rest)(d);
+      setData(d); setRaw(false);
+    } catch { toast("The text isn't valid yet. Check for a missing comma or quote, then switch back."); }
+  };
 
   async function makeStats() {
     setMaking(true);
@@ -106,12 +117,12 @@ function EntryEditor({ campaign, entry, close, onDelete }: { campaign: Campaign;
 
   async function save(status = entry.status) {
     let d = data;
-    if (isStruct && mode === "edit") {
+    if (isStruct && mode === "edit" && raw) {
       try { d = JSON.parse(json); } catch { return toast("The stat block text isn't valid. Check for a missing comma or quote."); }
     }
-    if (entry.kind === "npc" && mode === "edit" && statJson.trim()) {
+    if (entry.kind === "npc" && mode === "edit" && raw && statJson.trim()) {
       try { d = { ...d, statblock: JSON.parse(statJson) }; } catch { return toast("The stat block text isn't valid. Check for a missing comma or quote."); }
-    } else if (entry.kind === "npc" && mode === "edit" && !statJson.trim()) {
+    } else if (entry.kind === "npc" && mode === "edit" && raw && !statJson.trim()) {
       const { statblock: _drop, ...rest } = d;
       d = rest;
     }
@@ -135,10 +146,25 @@ function EntryEditor({ campaign, entry, close, onDelete }: { campaign: Campaign;
       {mode === "view" ? <EntryView e={{ ...entry, data }} /> : (
         <>
           {!isStruct && <label>Name<input value={name} onChange={(e) => setName(e.target.value)} /></label>}
+          {(isStruct || data.statblock || (raw && statJson)) && (
+            <div className="row" style={{ justifyContent: "flex-end", marginBottom: 4 }}>
+              <button type="button" className="small" onClick={toggleRaw} title="For unusual stat blocks: edit everything as one block of text">{raw ? "← Back to the form" : "Edit as text (advanced)"}</button>
+            </div>
+          )}
           {isStruct
-            ? <label>Stat block (edit the values between quotes)<textarea rows={16} style={{ fontFamily: "monospace", fontSize: 12 }} value={json} onChange={(e) => setJson(e.target.value)} /></label>
+            ? raw
+              ? <label>Stat block as text (edit the values between quotes)<textarea rows={16} style={{ fontFamily: "monospace", fontSize: 12 }} value={json} onChange={(e) => setJson(e.target.value)} /></label>
+              : <StatForm value={data} onChange={setData} kind={entry.kind} />
             : <label>Text (Markdown: # heading, **bold**, - list)<textarea rows={14} value={data.markdown ?? ""} onChange={(e) => setData({ ...data, markdown: e.target.value })} /></label>}
-          {entry.kind === "npc" && statJson && <label>Stat block (edit the values between quotes; clear it to remove)<textarea rows={14} style={{ fontFamily: "monospace", fontSize: 12 }} value={statJson} onChange={(e) => setStatJson(e.target.value)} /></label>}
+          {entry.kind === "npc" && (raw
+            ? statJson && <label>Stat block as text (edit the values between quotes; clear it to remove)<textarea rows={14} style={{ fontFamily: "monospace", fontSize: 12 }} value={statJson} onChange={(e) => setStatJson(e.target.value)} /></label>
+            : data.statblock && (
+              <fieldset className="stat-form-list">
+                <legend>Stat block (only you see this)</legend>
+                <StatForm value={data.statblock} onChange={(sb) => setData({ ...data, statblock: sb })} kind="monster" />
+                <button type="button" className="small danger" onClick={() => { if (confirm("Remove this NPC's stat block?")) { const { statblock: _s, ...rest } = data; setData(rest); } }}>Remove stat block</button>
+              </fieldset>
+            ))}
         </>
       )}
       {entry.kind === "npc" && entry.id && campaign.isDM && (

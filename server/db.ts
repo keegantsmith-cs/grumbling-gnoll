@@ -383,3 +383,6 @@ CREATE TABLE IF NOT EXISTS fight_events (
 );
 CREATE INDEX IF NOT EXISTS idx_fight_events ON fight_events(fight_id);
 `);
+
+// Players see what the DM's monsters did (hit/miss, damage) without the dice. On unless the DM turns it off.
+addColumn("campaigns", "show_monster_results", "INTEGER NOT NULL DEFAULT 1");

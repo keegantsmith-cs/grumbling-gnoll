@@ -190,3 +190,48 @@ test("rolling initiative starts a fight and clearing the turn order ends it; kno
   assert.ok(after.encounters[0].endedAt);
   for (const x of [D, S]) x.s.close();
 });
+
+test("players hear what the DM's monsters did (hit, miss, damage) but never the DM's dice; the DM can turn this off", async () => {
+  const D = await live(dm), S = await live(sam);
+  await waitFor(() => D.last("map") && S.last("map"));
+  const dragonAct = (await D.ask("combat:actor", { tokenId: dragonId })).actor.actions.find((a: any) => a.kind === "attack");
+  const told = async (fn: () => Promise<unknown>) => {
+    const n = S.all("chat").length;
+    await fn();
+    await pause(300);
+    return S.all("chat").slice(n);
+  };
+  // Mirabel is at 0 HP from the last test; heal her so the line is about a living target (healing isn't a roll)
+  await D.ask("combat:heal", { tokenId: samTokenId, amount: 30 });
+  const seen = await told(() => D.ask("combat:roll", { tokenId: dragonId, kind: "attack", actionId: dragonAct.id, targetId: samTokenId, manual: 15, withDamage: true, manualDamage: 12 }));
+  const line = seen.find((m: any) => m.kind === "text" && /Adult Red Dragon attacks Mirabel/.test(m.body.text));
+  assert.ok(line, "players are told about the attack");
+  assert.match(line.body.text, /hits! 12 \w+ damage\./);
+  assert.equal(seen.some((m: any) => m.kind === "roll"), false, "the DM's dice roll itself stays hidden");
+  assert.equal(has(seen, "d20") || has(seen, "+14") || has(seen, "AC"), false, "no dice, bonus or AC in what players get");
+  // A hidden attacker is never announced
+  const orcAct = (await D.ask("combat:actor", { tokenId: hiddenId })).actor.actions.find((a: any) => a.kind === "attack");
+  assert.equal(has(await told(() => D.ask("combat:roll", { tokenId: hiddenId, kind: "attack", actionId: orcAct.id, targetId: samTokenId, manual: 15 })), "Orc"), false);
+  // The DM turns it off in Settings
+  assert.equal((await dm.patch(`/campaigns/${campaignId}`, { showMonsterResults: false })).status, 200);
+  assert.equal((await dm.get(`/campaigns/${campaignId}`)).data.showMonsterResults, false);
+  assert.equal((await sam.patch(`/campaigns/${campaignId}`, { showMonsterResults: true })).status, 403);
+  assert.equal(has(await told(() => D.ask("combat:roll", { tokenId: dragonId, kind: "attack", actionId: dragonAct.id, targetId: samTokenId, manual: 15 })), "attacks Mirabel"), false);
+  await dm.patch(`/campaigns/${campaignId}`, { showMonsterResults: true });
+  for (const x of [D, S]) x.s.close();
+});
+
+test("a monster handed to a player keeps its AC hidden from players (the controller still gets its attacks)", async () => {
+  const D = await live(dm), S = await live(sam), J = await live(jo);
+  await waitFor(() => D.last("map") && S.last("map") && J.last("map"));
+  const samUser = (await sam.get("/status")).data.user.id;
+  D.s.emit("token:update", { id: goblinId, controlledBy: samUser, hp: 7 });
+  await waitFor(() => tokenByName(S, "Goblin")?.controlledBy === samUser);
+  assert.equal(tokenByName(D, "Goblin").ac, 15, "the DM still sees it");
+  assert.equal(tokenByName(S, "Goblin").ac ?? null, null, "the player running it doesn't");
+  assert.equal(tokenByName(J, "Goblin").ac ?? null, null, "nor does anyone else");
+  const a = (await S.ask("combat:actor", { tokenId: goblinId })).actor;
+  assert.ok(a.actions.length > 0, "the controller can still use its attacks");
+  assert.equal(a.ac, null);
+  for (const x of [D, S, J]) x.s.close();
+});

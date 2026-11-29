@@ -53,7 +53,5 @@ bash /opt/grumbling-gnoll/deploy/backup.sh
 - [ ] After the session, download a backup.
 
 ## Small things we know about (not urgent)
-- Escape doesn't close the "+ Token" popup; click elsewhere instead.
-- The Compendium's monster/item edit box is raw text, so edit carefully.
-- Map crop on touch screens doesn't work (use a laptop for that).
-- When you hand a monster to a player, they also see its AC (not just HP).
+- Nothing on the list right now. The four earlier ones are fixed: Escape closes the "+ Token" popup, the Compendium has a proper form for monsters and items, map cropping works by touch, and a monster you hand to a player no longer shows them its AC.
+- New setting (campaign **Settings**, on by default): players are told what your monsters' attacks did ("Goblin attacks Mirabel with Scimitar: hits! 6 slashing damage") while your dice, monster AC and HP stay hidden. Untick it if you'd rather describe results yourself.

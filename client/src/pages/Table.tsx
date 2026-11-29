@@ -118,6 +118,18 @@ function Board({ map, campaign, live, onFocusToken, openCombat }: { map: MapStat
   const [measure, setMeasure] = useState<{ a: { x: number; y: number }; b: { x: number; y: number } } | null>(null);
   const [draft, setDraft] = useState<FogShape | null>(null);
   const [showAdd, setShowAdd] = useState(false);
+  // Escape closes the token popup (adding a token or editing one), unless you're typing in it
+  useEffect(() => {
+    if (!showAdd && selected == null) return;
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      const el = document.activeElement as HTMLElement | null;
+      if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !el.closest(".token-panel")) return;
+      setShowAdd(false); setSelected(null);
+    };
+    document.addEventListener("keydown", esc);
+    return () => document.removeEventListener("keydown", esc);
+  }, [showAdd, selected]);
   // The DM's fog tools fold away behind one "Fog" button; open by default on roomy screens, and the choice is remembered
   const [fogOpen, setFogOpenState] = useState(() => {
     const saved = localStorage.getItem("gnoll-fog-tools");

@@ -192,14 +192,19 @@ test("rolling: the DM's monster rolls stay hidden from players unless the DM sho
   const secret = await D.ask("combat:roll", { tokenId: goblinId, kind: "attack", actionId: scim, targetId: samTokenId, manual: 12 });
   assert.equal(secret.outcome, "hit"); // 12 + 4 = 16 vs Mirabel's AC 16
   await pause();
-  assert.equal(has(S.all("chat"), "Scimitar"), false);
-  assert.equal(has(J.all("chat"), "Scimitar"), false);
+  // The dice roll itself stays with the DM; players only get a plain line saying what happened (no dice, bonus or AC)
+  for (const L of [S, J]) {
+    assert.equal(L.all("chat").some((m) => m.kind === "roll" && has(m.body, "Scimitar")), false);
+    const told = L.all("chat").find((m) => m.kind === "text" && has(m.body, "Goblin attacks Mirabel with Scimitar"));
+    assert.ok(told, "players are told the goblin attacked");
+    assert.equal(has(told.body, "16") || has(told.body, "d20") || has(told.body, "AC"), false);
+  }
   const dmCopy = D.all("chat").find((m) => has(m.body, "Scimitar"));
   assert.equal(dmCopy.body.combat.ac, 16); // the DM sees what it was rolled against
   // Shown to the table: everyone sees the result, but still not the AC
   await D.ask("combat:roll", { tokenId: goblinId, kind: "attack", actionId: scim, targetId: samTokenId, manual: 3, show: true });
-  await waitFor(() => has(S.all("chat"), "Scimitar"));
-  const pub = S.all("chat").find((m) => has(m.body, "Scimitar"));
+  await waitFor(() => S.all("chat").some((m) => m.kind === "roll" && has(m.body, "Scimitar")));
+  const pub = S.all("chat").find((m) => m.kind === "roll" && has(m.body, "Scimitar"));
   assert.equal(pub.body.combat.outcome, "miss");
   assert.equal(pub.body.combat.ac, undefined);
   // A player's secret roll goes to the DM only
