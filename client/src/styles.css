@@ -298,9 +298,10 @@ button.big { min-height: 40px; font-size: 15px; }
   .table-layout:not(.side-chat) { grid-template-rows: minmax(0, 0.8fr) minmax(0, 1.2fr); }
   /* typing: when the keyboard is up, the panel you're typing in takes most of the screen */
   .table-layout:has(.side :is(input:not([type="checkbox"]), textarea, select):focus) { grid-template-rows: minmax(0, 0.4fr) minmax(0, 1.6fr); }
-  .dice-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; }
-  .dice-bar > * { flex: none; }
-  .dice-bar button { min-height: 40px; }
+  /* Every die stays visible (the d20 matters most); the secret-roll box gets its own row below them */
+  .dice-bar { flex-wrap: wrap; padding-bottom: 4px; gap: 4px; }
+  .dice-bar button { min-height: 40px; min-width: 40px; padding: 4px 6px; }
+  .dice-bar .dice-opts { flex: 1 0 100%; margin-left: 0; justify-content: space-between; }
 }
 
 /* right-click menu on the map */
