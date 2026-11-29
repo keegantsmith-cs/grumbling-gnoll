@@ -10,6 +10,8 @@ import { Assistant } from "./Assistant";
 import { Converter } from "./Converter";
 import { Settings } from "./Settings";
 import { Adventures } from "./Adventures";
+import { Help } from "./Help";
+import { HelpBanner } from "../components/HelpBanner";
 import { DiceTray } from "../components/DiceTray";
 import { VoiceButton } from "../components/VoiceButton";
 
@@ -46,6 +48,7 @@ export function CampaignPage({ id, tab, sub }: { id: number; tab: string; sub?: 
     ["compendium", "📖 Compendium"],
     ...(dm ? ([["assistant", "🧙 AI Assistant"], ["convert", "🔄 Convert editions"]] as [string, string][]) : []),
     ["settings", dm ? "⚙️ Settings" : "ℹ️ About"],
+    ["help", "❓ How to play"],
   ];
 
   return (
@@ -65,6 +68,7 @@ export function CampaignPage({ id, tab, sub }: { id: number; tab: string; sub?: 
           {live.connected ? `🟢 ${live.presence.length} online` : "🔴 reconnecting..."}
         </span>
       </div>
+      {tab !== "help" && <HelpBanner campaign={campaign} />}
       {tab === "table" ? (
         <TableView campaign={campaign} live={live} />
       ) : (
@@ -77,6 +81,7 @@ export function CampaignPage({ id, tab, sub }: { id: number; tab: string; sub?: 
           {tab === "assistant" && dm && <Assistant campaign={campaign} />}
           {tab === "convert" && dm && <Converter campaign={campaign} changed={live.changed} />}
           {tab === "settings" && <Settings campaign={campaign} reload={reload} />}
+          {tab === "help" && <Help campaign={campaign} />}
         </div>
       )}
     </>
