@@ -3,26 +3,26 @@
 Copy everything in the box below into a new session (with the `keegantsmith-cs/grumbling-gnoll` repository selected).
 
 ```
-I'm the DM for my D&D group and the owner of The Grumbling Gnoll, a private D&D 5e virtual tabletop in this repository. I'm not a programmer, so please explain things in plain language. Read CLAUDE.md first; it describes how the project is organized and the privacy rules (DM-only information must never reach players).
+I'm the DM for my D&D group and the owner of The Grumbling Gnoll, a private D&D 5e virtual tabletop in this repository. I'm not a programmer, so please explain things in plain language. Read CLAUDE.md first; it describes how the project is organized and the privacy rules (DM-only information must never reach players). Also read docs/before-game-night-checklist.md.
 
 Where things stand:
-- The site is live on my DigitalOcean droplet. I update it by running: bash /opt/grumbling-gnoll/deploy/update.sh
-- Features include: live table (maps, tokens, fog, rings, line of sight, right-click menu, animated dice), character sheets with DM approval, step-by-step and AI character makers, SRD lookup, compendium, PDF edition conversion, adventures with run guides and maps, AI map enrichment, encounter builder, AI assistant, AI NPCs for the map, session recaps, Discord webhooks and Join voice button, backups, DM-only character notes (a list of separate notes you can pin, edit and delete), and private character suggestions that can be edited.
-- Already done in earlier sessions: privacy/security review, a simulated game-night playtest, rules-math fixes with tests, design passes on the Table screen, character sheet, Approvals and Settings (screenshots in docs/screenshots/ux-review), hiding fogged tokens from players, and my rules decisions (monster HP is DM-only, characters follow the campaign's rules switch, automatic armor AC). Please don't redo those; build on them. Check the git log if you're unsure whether something is finished.
-- AI costs: I choose models per job in Account > AI settings and have a monthly limit.
-- Our first real session is around December 15, so please favor polish and reliability over big new features.
+- The site is live on my DigitalOcean droplet ($6 plan). I update it by running: bash /opt/grumbling-gnoll/deploy/update.sh
+- Everything planned so far is built: live table (maps, fog, tokens, rings, line of sight, right-click / long-press menu), a full Combat tab (attacks, roll buttons or typed-in real dice, health, conditions, death saves, AI narration), encounter stats (📊 Stats tab, sharing, campaign totals), players told what monsters' attacks did without seeing my dice, character sheets with DM approval, character makers, compendium with a form editor, PDF edition conversion, adventures, AI assistant, recaps, Discord, backups.
+- Earlier sessions already did design passes on every screen (docs/screenshots/ux-review), game-night playtests, privacy reviews and rules checks. Please build on them, don't redo them. Check the git log if unsure.
+- Our first real session is around December 15, so favor reliability and ease of use over big new features.
 
 How I'd like you to work:
-- Keep changes small and tested: run npm run typecheck, npm test and npm run build before committing, and check new screens in a browser with Playwright.
-- Commit and push to main when a step is done (pull the latest main first), then tell me to run the update script.
-- Tell me honestly what you tested and what still needs my real API key to try.
+- Small, tested steps: run npm run typecheck, npm test and npm run build before each commit, and check changes in a browser with Playwright (laptop, tablet and phone sizes).
+- Commit and push to main when a step is done (pull the latest main first), then give me a short plain-language summary and remind me to run the update script.
+- Tell me honestly what you tested and what still needs my real API key or a real device to try.
 
 What I want in this session (in this order, using the agents in .claude/agents/):
-1. website-designer: review and clean up the rest of the site, one area at a time: login/sign-up and joining a campaign, Home and campaign list, Characters list and both character makers, Maps, Adventures, Compendium, AI Assistant, Convert editions and Account (Approvals and Settings are done). Check laptop and tablet sizes. Save before/after screenshots in docs/screenshots/ux-review.
-2. Small leftovers from earlier reviews, if not already done: a touch-friendly way to open the map's right-click menu on tablets (e.g. long-press), and letting players roll attacks from a sheet they can't edit.
-3. playtester: a fresh full game night in a browser (DM + 3 players, including one on a tablet) to catch anything the many recent changes broke, then fix what it finds.
-4. privacy-guard: a quick re-check that none of this session's changes leak DM-only information, including the new separate DM-only notes and edited suggestions.
-5. Finish with a short "before game night" checklist for me: what to try myself with my real API key, and anything I should set up (Discord webhooks, backups, player invites).
+1. playtester: a fresh full game night in a browser (DM + 3 players, one on a tablet, one on a phone) that uses the newest features: a fight with typed-in dice and site rolls, monster attack announcements, the 📊 Stats tab (end, share, campaign totals), the compendium form editor, and a session recap with fight highlights. Fix what it finds.
+2. privacy-guard: re-check the newest features (encounter stats, monster attack announcements, compendium form, monsters handed to players) and lock anything new in with tests.
+3. Reliability on a small server: check memory use with 10 people connected, make sure the site restarts by itself if it crashes, and that a full disk or a failed AI call shows a friendly message instead of breaking the page. One test failed once at random recently; find and fix any flaky tests.
+4. Help for first-timers: a short "How to play here" page or pop-up for players (logging in, their sheet, rolling, whispers, the Combat tab on a tablet), and a one-page DM quick-start for running a session on the site.
+5. website-designer: a final pass on the phone layout of the Table and Combat tab, since some players may join from phones.
+6. Update docs/before-game-night-checklist.md with anything new I should try or set up.
 After each step, give me a short plain-language summary of what changed.
 ```
 
