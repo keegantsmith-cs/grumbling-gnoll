@@ -4,6 +4,7 @@ import { go, useLoad, useStatus } from "../hooks";
 import type { Campaign } from "./Campaign";
 import { Markdown } from "../components/Markdown";
 import { sceneIcon } from "../components/AmbienceControl";
+import { EndTheNight } from "../components/LastOrders";
 
 interface Dash {
   plan: string; notes: string; nextSessionAt: string | null; sessionNote: string; mapName: string | null; inFight: boolean;
@@ -53,6 +54,8 @@ export function Tonight({ campaign, changed }: { campaign: Campaign; changed: { 
           <button className="small danger" disabled={!ambience.data!.now.playing} onClick={() => api.post(`/campaigns/${campaign.id}/ambience/stop`).then(() => ambience.reload())}>⏹ Stop</button>
         </div>
       )}
+
+      <div style={{ marginBottom: 12 }}><EndTheNight campaignId={campaign.id} /></div>
 
       <div className="tonight-grid">
         <div className="card tonight-wide">

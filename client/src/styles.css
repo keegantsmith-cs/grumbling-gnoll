@@ -560,3 +560,16 @@ body.your-turn::after { content: ""; position: fixed; inset: 0; z-index: 140; po
   .history-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .history-counts { display: none; }
 }
+
+/* ----- last orders (end-of-night awards) ----- */
+.night-card { max-width: min(560px, 100%); }
+.night-head { font-family: Cinzel, serif; font-size: 28px; color: var(--gold); text-align: center; }
+.night-sub { text-align: center; margin-bottom: 12px; font-size: 14px; }
+.night-awards { display: grid; gap: 8px; }
+.night-award { display: flex; gap: 12px; align-items: center; padding: 8px 12px; border: 1px solid var(--line); border-left: 4px solid var(--gold); border-radius: 8px; background: #17130f; opacity: 0; animation: night-in .5s ease-out forwards; }
+.night-icon { font-size: 28px; }
+.night-title { font-family: Cinzel, serif; color: var(--gold); font-size: 15px; }
+.night-names { font-size: 18px; font-weight: 700; }
+.night-you { margin: 10px 0 0; padding: 8px 12px; border: 1px dashed var(--gold); border-radius: 8px; text-align: center; }
+@keyframes night-in { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .night-award { animation: none; opacity: 1; } }

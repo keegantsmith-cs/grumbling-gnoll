@@ -39,6 +39,7 @@ const { ambienceRoutes } = await import("./routes/ambience.ts");
 const { handoutRoutes } = await import("./routes/handouts.ts");
 const { dashboardRoutes } = await import("./routes/dashboard.ts");
 const { lootRoutes } = await import("./routes/loot.ts");
+const { nightRoutes } = await import("./routes/night.ts");
 
 const app = express();
 app.set("trust proxy", 1);
@@ -49,7 +50,7 @@ const { rememberOrigin } = await import("./discord.ts");
 app.use((req, _res, next) => { if (req.user) rememberOrigin(`${req.protocol}://${req.get("host")}`); next(); });
 
 app.get("/api/health", (_req, res) => res.json({ ok: true }));
-app.use("/api", authRoutes, campaignRoutes, characterRoutes, mapRoutes, compendiumRoutes, aiRoutes, adventureRoutes, srdRoutes, recapRoutes, statsRoutes, journalRoutes, ambienceRoutes, handoutRoutes, dashboardRoutes, lootRoutes, historyRoutes);
+app.use("/api", authRoutes, campaignRoutes, characterRoutes, mapRoutes, compendiumRoutes, aiRoutes, adventureRoutes, srdRoutes, recapRoutes, statsRoutes, journalRoutes, ambienceRoutes, handoutRoutes, dashboardRoutes, lootRoutes, historyRoutes, nightRoutes);
 app.use("/api", (_req, res) => res.status(404).json({ error: "Not found" }));
 
 // Uploaded maps and images. Only logged-in users can see them.

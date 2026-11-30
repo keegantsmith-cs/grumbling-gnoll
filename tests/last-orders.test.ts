@@ -1,0 +1,136 @@
+// End-of-night awards: worked out only from what players may see, shown by the DM only, private per-player lines.
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { spawn, type ChildProcess } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import Database from "better-sqlite3";
+import { io as ioClient, type Socket } from "socket.io-client";
+
+const PORT = 4600 + Math.floor(Math.random() * 90);
+const ORIGIN = `http://localhost:${PORT}`;
+const B = `${ORIGIN}/api`;
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "gnoll-night-"));
+let server: ChildProcess;
+const sockets: Socket[] = [];
+
+class Client {
+  cookie = "";
+  async call(method: string, url: string, body?: unknown) {
+    const r = await fetch(B + url, { method, headers: { "content-type": "application/json", cookie: this.cookie }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const sc = r.headers.get("set-cookie");
+    if (sc) this.cookie = sc.split(";")[0];
+    const text = await r.text();
+    let data: any = text;
+    try { data = JSON.parse(text); } catch { /* not JSON */ }
+    return { status: r.status, data };
+  }
+  get = (u: string) => this.call("GET", u);
+  post = (u: string, b: unknown = {}) => this.call("POST", u, b);
+  async listen(cid: number) {
+    const s: Socket = ioClient(ORIGIN, { extraHeaders: { cookie: this.cookie }, transports: ["websocket"] });
+    sockets.push(s);
+    const got: { event: string; payload: any }[] = [];
+    s.onAny((event, payload) => got.push({ event, payload }));
+    await new Promise<void>((res) => s.on("connect", () => res()));
+    s.emit("join", cid);
+    await new Promise((r) => setTimeout(r, 300));
+    return { got, of: (e: string) => got.filter((g) => g.event === e).map((g) => g.payload) };
+  }
+}
+
+const dm = new Client(), sam = new Client(), jo = new Client(), eve = new Client();
+let cid = 0, samChar = 0, joChar = 0, samUser = 0, joUser = 0, dmUser = 0, db: Database.Database;
+const has = (x: unknown, s: string) => JSON.stringify(x ?? null).includes(s);
+
+function fight(events: Partial<Record<string, any>>[]) {
+  const started = db.prepare("SELECT datetime('now', '-1 hour') AS t").get() as { t: string };
+  const id = Number(db.prepare("INSERT INTO fights (campaign_id, started_at, ended_at) VALUES (?,?,?)").run(cid, started.t, started.t).lastInsertRowid);
+  for (const e of events) {
+    db.prepare(`INSERT INTO fight_events (fight_id, round, kind, actor_name, actor_character_id, actor_side, actor_secret, target_name, target_side, target_secret, action, amount, raw, outcome)
+      VALUES (@fight_id,@round,@kind,@actor_name,@actor_character_id,@actor_side,@actor_secret,@target_name,@target_side,@target_secret,@action,@amount,@raw,@outcome)`)
+      .run({ fight_id: id, round: 1, kind: "damage", actor_name: null, actor_character_id: null, actor_side: null, actor_secret: 0, target_name: null, target_side: null, target_secret: 0, action: null, amount: 0, raw: 0, outcome: null, ...e });
+  }
+}
+const roll = (userId: number, crit: string | null, whisper: number | null = null) =>
+  db.prepare("INSERT INTO chat (campaign_id, user_id, kind, body, whisper_to, created_at) VALUES (?,?,?,?,?,datetime('now', '-50 minutes'))").run(cid, userId, "roll", JSON.stringify({ expression: "1d20", total: crit === "success" ? 20 : 1, crit }), whisper);
+
+before(async () => {
+  server = spawn(process.execPath, ["--import", "tsx", "server/index.ts"], { env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, ANTHROPIC_API_KEY: "" }, stdio: "ignore" });
+  for (let i = 0; i < 50; i++) { try { await fetch(`${B}/status`); break; } catch { await new Promise((r) => setTimeout(r, 200)); } }
+  await dm.post("/register", { username: "keegan", password: "password1" });
+  cid = (await dm.post("/campaigns", { name: "Night", rulesVersion: "2014" })).data.id;
+  const code = (await dm.post("/invites", { uses: 2, campaignId: cid })).data.code;
+  await sam.post("/register", { username: "sam", displayName: "Sam", password: "password1", inviteCode: code });
+  await jo.post("/register", { username: "joanna", displayName: "Jo", password: "password1", inviteCode: code });
+  await eve.post("/register", { username: "eve", displayName: "Eve", password: "password1", inviteCode: (await dm.post("/invites", { uses: 1 })).data.code });
+  samChar = (await sam.post("/characters", { campaignId: cid, data: { name: "Mirabel" } })).data.id;
+  joChar = (await jo.post("/characters", { campaignId: cid, data: { name: "Bram" } })).data.id;
+  for (const a of (await dm.get(`/campaigns/${cid}/approvals`)).data) await dm.post(`/changes/${a.id}/approve`, {});
+  const members = (await dm.get(`/campaigns/${cid}`)).data.members as { id: number; username: string }[];
+  samUser = members.find((m) => m.username === "sam")!.id; joUser = members.find((m) => m.username === "joanna")!.id; dmUser = members.find((m) => m.username === "keegan")?.id ?? 1;
+  db = new Database(path.join(dataDir, "grumbling-gnoll.db"));
+  // a fight: Mirabel hits a goblin for 14 (best blow), Bram heals Mirabel for 9, a hidden monster does a huge hit, the DM's goblin does 30
+  fight([
+    { kind: "damage", actor_name: "Mirabel", actor_character_id: samChar, actor_side: "pc", target_name: "Goblin", target_side: "monster", amount: 14, raw: 14, action: "Mace" },
+    { kind: "heal", actor_name: "Bram", actor_character_id: joChar, actor_side: "pc", target_name: "Mirabel", target_side: "pc", amount: 9 },
+    { kind: "damage", actor_name: "Hidden Ogre", actor_side: "monster", actor_secret: 1, target_name: "Bram", target_side: "pc", amount: 30, raw: 30, action: "Greatclub" },
+    { kind: "kill", actor_name: "Mirabel", actor_character_id: samChar, actor_side: "pc", target_name: "Goblin", target_side: "monster" },
+  ]);
+  roll(samUser, "success"); roll(samUser, "success"); roll(joUser, "fail");
+  roll(dmUser, "success"); roll(dmUser, "success"); roll(dmUser, "success"); // the DM's public rolls don't count
+  roll(joUser, "success", dmUser); roll(joUser, "success", dmUser); roll(joUser, "success", dmUser); // secret rolls don't count
+});
+after(() => { sockets.forEach((s) => s.close()); db?.close(); server.kill(); fs.rmSync(dataDir, { recursive: true, force: true }); });
+
+test("only the DM can preview or ring the bell, and outsiders can't tell the campaign exists", async () => {
+  assert.equal((await sam.get(`/campaigns/${cid}/night/preview`)).status, 403);
+  assert.equal((await sam.post(`/campaigns/${cid}/night/end`)).status, 403);
+  assert.equal((await eve.get(`/campaigns/${cid}/night/preview`)).status, 404);
+  assert.equal((await eve.post(`/campaigns/${cid}/night/end`)).status, 404);
+});
+
+test("awards come from the party's side and public player rolls only", async () => {
+  const card = (await dm.get(`/campaigns/${cid}/night/preview`)).data;
+  const by = (k: string) => card.awards.find((a: any) => a.key === k);
+  assert.deepEqual(by("blow").names, ["Mirabel"]);
+  assert.match(by("blow").detail, /14/);
+  assert.deepEqual(by("healer").names, ["Bram"]);
+  assert.deepEqual(by("nat20").names, ["Mirabel"], "Mirabel's two public 20s win; the DM's rolls and Bram's secret rolls are ignored");
+  assert.match(by("nat20").detail, /2 natural 20/);
+  assert.deepEqual(by("grumble").names, ["Bram"]);
+  assert.equal(by("felled").names[0], "Mirabel");
+  // nothing about monsters or the hidden ogre
+  assert.equal(has(card, "Ogre"), false);
+  assert.equal(has(card, "Goblin"), false);
+  assert.equal(has(card, "Greatclub"), false);
+  assert.equal(has(card, "keegan"), false);
+});
+
+test("ringing the bell shows the card to everyone, with private treasure lines only for their owner", async () => {
+  await dm.post(`/campaigns/${cid}/loot`, { coins: { gp: 50 }, recipients: [samChar], items: [{ name: "Moonblade", qty: 1, to: samChar }], note: "x" });
+  await dm.post(`/campaigns/${cid}/loot`, { coins: { gp: 7 }, recipients: [joChar] });
+  const s = await sam.listen(cid), j = await jo.listen(cid), d = await dm.listen(cid);
+  const r = await dm.post(`/campaigns/${cid}/night/end`, { awards: ["blow", "healer", "nat20", "made-up-award"] });
+  assert.equal(r.status, 200);
+  assert.equal(r.data.shown, 3, "only awards the server worked out can be shown");
+  await new Promise((x) => setTimeout(x, 400));
+  const sc = s.of("night")[0], jc = j.of("night")[0], dc = d.of("night")[0];
+  assert.deepEqual(sc.awards.map((a: any) => a.key).sort(), ["blow", "healer", "nat20"]);
+  assert.match(sc.you[0], /50 gp/);
+  assert.match(sc.you[0], /Moonblade/);
+  assert.equal(has(sc, "7 gp"), false, "Sam never hears about Bram's gold");
+  assert.match(jc.you[0], /7 gp/);
+  assert.equal(has(jc, "Moonblade"), false, "Bram never hears about Sam's item");
+  assert.deepEqual(dc.you, []);
+  // the chat line everyone reads has the awards but no treasure
+  const chat = JSON.stringify(j.of("chat"));
+  assert.match(chat, /Last orders/);
+  assert.equal(chat.includes("Moonblade"), false);
+});
+
+test("the next night starts fresh", async () => {
+  const card = (await dm.get(`/campaigns/${cid}/night/preview`)).data;
+  assert.deepEqual(card.awards, [], "last night's fights and rolls aren't counted again");
+});

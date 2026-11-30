@@ -452,3 +452,15 @@ addColumn("campaigns", "session_plan", "TEXT NOT NULL DEFAULT ''"); // the DM's 
 
 // When a song ends: repeat it, play the scene's other songs, or stop
 addColumn("campaigns", "ambience_mode", "TEXT NOT NULL DEFAULT 'repeat'");
+
+// "Last orders": the end-of-night awards card the DM shows everyone
+db.exec(`
+CREATE TABLE IF NOT EXISTS nights (
+  id INTEGER PRIMARY KEY,
+  campaign_id INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+  started_at TEXT NOT NULL,
+  ended_at TEXT NOT NULL DEFAULT (datetime('now')),
+  card TEXT NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS idx_nights ON nights(campaign_id);
+`);
