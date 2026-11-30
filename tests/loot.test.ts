@@ -1,7 +1,7 @@
 // Treasure math: splitting and spending coins.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { COINS, cleanCoins, noCoins, spendCoins, splitCoins, totalCp, type Coins } from "../shared/loot.ts";
+import { COINS, cleanCoins, mergeLoot, noCoins, spendCoins, splitCoins, totalCp, type Coins } from "../shared/loot.ts";
 
 const c = (o: Partial<Coins>): Coins => ({ ...noCoins(), ...o });
 
@@ -45,4 +45,16 @@ test("spending makes change and refuses to go below zero", () => {
   const mixed = spendCoins(c({ pp: 1, cp: 4 }), c({ gp: 5, cp: 6 }))!;
   assert.equal(totalCp(mixed), 1004 - 506);
   for (const k of COINS) assert.ok(mixed[k] >= 0);
+});
+
+test("treasure that arrives while a player edits their sheet is added to the draft, keeping their own edits", () => {
+  const item = (name: string, qty: number) => ({ name, qty, weight: 0, equipped: false, attuned: false, notes: "" });
+  const before = { currency: c({ gp: 9 }), inventory: [item("Torch", 2)] };
+  const after = { currency: c({ gp: 14, sp: 3 }), inventory: [item("Torch", 2), item("Rope", 1)] };
+  const draft = { currency: c({ gp: 9, cp: 4 }), inventory: [item("Torch", 1)] }; // the player already used a torch and found 4 cp
+  const merged = mergeLoot(draft, before, after);
+  assert.deepEqual(merged.currency, c({ gp: 14, sp: 3, cp: 4 }));
+  assert.deepEqual(merged.inventory.map((i) => `${i.name}x${i.qty}`), ["Torchx1", "Ropex1"]);
+  // spending also carries over, and never below zero
+  assert.deepEqual(mergeLoot(draft, { currency: c({ gp: 9 }), inventory: [] }, { currency: c({ gp: 1 }), inventory: [] }).currency, c({ gp: 1, cp: 4 }));
 });

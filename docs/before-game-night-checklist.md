@@ -42,6 +42,23 @@ The phone layout was only checked with an emulated phone. Ask one player (or use
 - [ ] Swipe the tab row and the row of dice. Roll a d20. Open the ❓ **How to play** tab.
 - [ ] As DM: check "Show players" (for your dice rolls) is easy to find under the dice.
 
+## 3c. Try the new game-night tools (about 20 minutes)
+Added this session. These were checked in an emulated browser only, so **real sound and real phones are the part to test.**
+- [ ] **🎵 Ambience (DM tab):** upload one of your own songs (mp3 is best), give it a scene such as Tavern, and press the scene button. Upload a short sound effect and press it. Only upload audio you own or have the right to use.
+- [ ] **Sound on a real device:** log in as a test player on a phone or tablet. Nothing should play until they tap the page; a small hint says so. Then check the music is audible, and that the player's **🎶 button** (top right) has working Music and Effects sliders and a Mute. These settings are only for that player.
+- [ ] Switch scenes and press **⏹ Stop the music** while a player listens. A player who joins late should hear the music after one tap.
+- [ ] **📜 Handouts (DM tab):** write a short letter and press **Show now**. Check it fills the screen for a test player (Esc or Close dismisses it) and appears in their character's 📖 journal. Try a picture, and try **Chosen players** so only one person sees it.
+- [ ] Write a **hidden draft** in a character's journal (visibility "DM draft") and reveal it from the Handouts tab.
+- [ ] **🧭 Tonight (DM tab):** type your plan for the night, click away, reload: it should still be there. Change a test character's HP at the table and watch the dashboard follow.
+- [ ] **💰 Loot (DM tab):** hand out some coins to two characters and an item to one. Check the previews, the sheets, and that each player got a private message only about their own share. Watch the **Treasure & spending** card on a player's sheet.
+- [ ] As a player, press **🛒 Spent** with more coins than you have, to see the friendly "not enough" message.
+
+**Things to know about the new tools**
+- Players can now spend their own coins from the Treasure card without waiting for your approval. Every purchase is written in the ledger you can see. Tell me if you'd rather they go to approval.
+- The "Where was it found?" note on loot is shown to the player who receives it. Don't put secrets in it.
+- Uploaded pictures and audio can be opened by any signed-in person who knows the long random file address. Those addresses are never sent to players until you show them.
+- On a phone the DM has many tabs and the tab row scrolls sideways (there's no scroll bar; swipe it).
+
 ## 4. Set up Discord (optional, 10 minutes)
 - [ ] In Discord, make a channel (for example #table-rolls). Click its gear → Integrations → Webhooks → New Webhook → Copy URL.
 - [ ] On the site: campaign **Settings → Discord**, paste it in the first box, and save. The setup help in that screen walks through it.
@@ -80,4 +97,5 @@ bash /opt/grumbling-gnoll/deploy/backup.sh
 - If you use the Damage box while a monster is selected as "Acting", the damage is credited to that monster in the fight stats (for example "Goblin 2 (by Ogre)"). Pick the right "Acting" creature first.
 - The monster-attack announcements setting (campaign **Settings**, on by default) tells players what your monsters' attacks did ("Goblin attacks Mirabel with Scimitar: hits! 6 slashing damage") while your dice, monster AC and HP stay hidden. Untick it if you'd rather describe results yourself.
 - The "Conversion notes (for you)" box in the Compendium form is private to you, even on entries players can see.
+- The Tonight page shows journal previews as plain text, so you may see `**` marks around bold words.
 - Not tested with real services yet: Discord delivery, the AI features with your key, and real phones and tablets. The lists above are how to check them.

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { mergeLoot } from "../../../shared/loot";
 import { CharacterJournal } from "../components/Journal";
 import { TreasureCard } from "../components/Loot";
 import { api, downloadFile } from "../api";
@@ -27,9 +28,20 @@ export function CharacterPage({ id, roll, onDone, changed }: { id: number; roll?
   const allUsers = useLoad<any[]>(c?.isDM && c.campaignId ? "/users" : null, [c?.isDM, c?.campaignId]);
 
   // Treasure handed out while this sheet is open shows up straight away, unless you're in the middle of editing it
-  useEffect(() => { if (changed?.what === "loot" && !dirty) reload(); }, [changed?.at]);
+  // If you are editing, the new treasure is added to your draft instead, so submitting it can't wipe the treasure out.
+  const lastServer = useRef<any>(null);
+  useEffect(() => {
+    if (changed?.what !== "loot") return;
+    if (!dirty) { reload(); return; }
+    const before = lastServer.current;
+    api.get<any>(`/characters/${id}`).then((fresh) => {
+      if (before) setD((cur) => (cur ? mergeLoot(cur, normalizeCharacter(before), normalizeCharacter(fresh.data)) : cur));
+      lastServer.current = fresh.data;
+    }).catch(() => {});
+  }, [changed?.at]);
   useEffect(() => {
     if (c) {
+      lastServer.current = c.data;
       // If there's a pending submission, keep editing that version.
       setD(normalizeCharacter(c.pending?.data ?? c.data));
       setDirty(false);

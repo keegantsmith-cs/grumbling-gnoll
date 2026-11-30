@@ -525,3 +525,6 @@ table.list.stats-table td:not(:first-child), table.list.stats-table th:not(:firs
   .audio-pop { position: fixed; top: 52px; right: 8px; left: 8px; width: auto; }
   .audio-hint { position: fixed; top: 52px; right: 8px; left: auto; white-space: normal; max-width: 70vw; }
 }
+@media (max-width: 700px) {
+  .audio-btn, .handout-foot button { min-height: 40px; }
+}

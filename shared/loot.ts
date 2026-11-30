@@ -91,3 +91,25 @@ export function describeCoins(c: Coins): string {
   const parts = COINS.filter((k) => c[k] > 0).map((k) => `${c[k].toLocaleString("en-US")} ${k}`);
   return parts.length ? parts.join(", ") : "no coins";
 }
+
+interface Carrier { currency: Coins; inventory: { name: string; qty: number; weight: number; equipped: boolean; attuned: boolean; notes: string }[] }
+
+/**
+ * A player is editing a sheet when the DM hands out (or the player spends) treasure. `before` and `after` are the official sheet
+ * before and after that change; this applies the same difference to the player's draft so submitting it can't undo the treasure.
+ */
+export function mergeLoot<T extends Carrier>(draft: T, before: Carrier, after: Carrier): T {
+  const currency = { ...noCoins(), ...(draft.currency as Coins) };
+  for (const k of COINS) currency[k] = Math.max(0, currency[k] + ((after.currency?.[k] ?? 0) - (before.currency?.[k] ?? 0)));
+  const key = (n: string) => n.trim().toLowerCase();
+  const inventory = draft.inventory.map((i) => ({ ...i }));
+  for (const it of after.inventory ?? []) {
+    const was = (before.inventory ?? []).filter((x) => key(x.name) === key(it.name)).reduce((s, x) => s + (Number(x.qty) || 0), 0);
+    const gained = (Number(it.qty) || 0) - was;
+    if (gained <= 0) continue;
+    const have = inventory.find((x) => key(x.name) === key(it.name) && !x.equipped && !x.attuned);
+    if (have) have.qty = Math.min(9999, (Number(have.qty) || 0) + gained);
+    else inventory.push({ name: it.name, qty: gained, weight: 0, equipped: false, attuned: false, notes: "" });
+  }
+  return { ...draft, currency, inventory };
+}

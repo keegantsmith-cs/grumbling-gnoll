@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { go, useLoad, useStatus } from "../hooks";
 import { useCampaignSocket } from "../socket";
 import { TableView } from "./Table";
@@ -33,6 +33,12 @@ export function CampaignPage({ id, tab, sub }: { id: number; tab: string; sub?: 
   const { toast } = useStatus();
   const live = useCampaignSocket(id, toast);
   const { data: campaign, error, reload } = useLoad<Campaign>(`/campaigns/${id}`);
+  const tabStrip = useRef<HTMLDivElement>(null);
+  // On a phone the tab strip scrolls sideways: keep the tab you're on in view (a link can open a tab that's off-screen)
+  useEffect(() => {
+    const strip = tabStrip.current, on = strip?.querySelector<HTMLElement>(".active");
+    if (strip && on) strip.scrollTo({ left: on.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2 });
+  }, [tab, !!campaign]);
   const approvals = useLoad<any[]>(campaign?.isDM ? `/campaigns/${id}/approvals` : null, [campaign?.isDM]);
 
   useEffect(() => {
@@ -65,7 +71,7 @@ export function CampaignPage({ id, tab, sub }: { id: number; tab: string; sub?: 
       <div className="tabs">
         <span className="brand" style={{ alignSelf: "center", marginRight: 12, whiteSpace: "nowrap" }}>{campaign.name}</span>
         <span className="tabs-break" aria-hidden="true" />
-        <div className="tab-scroll">
+        <div className="tab-scroll" ref={tabStrip}>
         {tabs.map(([k, label, count]) => (
           <button key={k} className={tab === k ? "active" : ""} aria-current={tab === k ? "page" : undefined} onClick={() => go(`c/${id}/${k}`)}>
             <span className="tab-icon" aria-hidden="true">{label.split(" ")[0]} </span>{label.slice(label.indexOf(" ") + 1)}
