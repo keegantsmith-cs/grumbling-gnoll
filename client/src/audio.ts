@@ -193,9 +193,10 @@ export const audio = {
   /** A short, soft chime (a handout appearing). Made in the browser, so there is no sound file to ship. */
   chime() { if (unlocked && !settings.muted) tones([[523.25, 0], [659.25, 0.12], [783.99, 0.24]], "triangle", 0.18, 0.9); },
   /** Little "stingers" for big moments, made in the browser (no sound files). Each person can switch them off. */
-  moment(kind: "fall" | "rise" | "victory" | "turn" | "thump" | "reveal") {
+  moment(kind: "fall" | "rise" | "victory" | "turn" | "thump" | "reveal" | "clink") {
     if (!unlocked || settings.muted) return;
     if (kind === "turn" ? !settings.turn : !settings.moments) return;
+    if (kind === "clink") { tones([[1760, 0], [2349, 0.05]], "sine", 0.12, 0.35); return; }
     if (kind === "thump") { tones([[62, 0], [52, 0.2]], "sine", 0.45, 0.25); return; }
     if (kind === "reveal") { tones([[392, 0], [587.33, 0.1]], "triangle", 0.18, 0.5); return; }
     if (kind === "fall") tones([[392, 0], [329.63, 0.22], [261.63, 0.44], [196, 0.7]], "sawtooth", 0.1, 0.8);

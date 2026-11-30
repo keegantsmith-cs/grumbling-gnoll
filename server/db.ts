@@ -480,3 +480,15 @@ addColumn("campaigns", "bard_lines", "INTEGER NOT NULL DEFAULT 0");
 // Suspense rolls (a roll the DM calls for, everyone watches), break time, and the spotlight
 addColumn("campaigns", "suspense", "TEXT NOT NULL DEFAULT '{}'");
 addColumn("campaigns", "break_state", "TEXT NOT NULL DEFAULT '{}'");
+
+// Toasts: players raising a mug to each other (counted for the end-of-night awards)
+db.exec(`
+CREATE TABLE IF NOT EXISTS toasts (
+  id INTEGER PRIMARY KEY,
+  campaign_id INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+  from_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  to_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_toasts ON toasts(campaign_id, created_at);
+`);

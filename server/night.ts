@@ -58,6 +58,13 @@ export function buildNight(campaignId: number): NightCard {
   const heroOf = (userId: number) => (one("SELECT name FROM characters WHERE campaign_id = ? AND owner_id = ? AND status = 'approved' ORDER BY id LIMIT 1", campaignId, userId)?.name ?? one("SELECT display_name FROM users WHERE id = ?", userId)?.display_name ?? "Someone") as string;
   const natRows = [...nat].map(([u, v]) => ({ name: heroOf(u), ...v }));
 
+  // Toasts raised tonight (the DM is never an award winner, but can raise and receive mugs)
+  const toastRows = all(
+    `SELECT t.from_user_id AS f, t.to_user_id AS r FROM toasts t WHERE t.campaign_id = ? AND t.created_at > ?`, campaignId, since,
+  );
+  const dmId = one("SELECT dm_user_id FROM campaigns WHERE id = ?", campaignId)?.dm_user_id;
+  const tally = (key: "f" | "r") => { const m = new Map<number, number>(); for (const t of toastRows) if (t[key] !== dmId) m.set(t[key], (m.get(t[key]) ?? 0) + 1); return [...m].map(([u, n]) => ({ name: heroOf(u), n })); };
+
   const awards: Award[] = [];
   const add = (key: string, icon: string, title: string, r: { names: string[]; value: number } | null, detail: (v: number) => string) => { if (r) awards.push({ key, icon, title, names: r.names, detail: detail(r.value) }); };
   add("blow", "💥", "Mightiest blow", top(crew, (c) => c.biggestHit, (c) => c.name), (v) => `${v} damage in one hit`);
@@ -66,6 +73,8 @@ export function buildNight(campaignId: number): NightCard {
   add("tank", "🛡️", "Took one for the team", top(crew, (c) => c.taken, (c) => c.name), (v) => `${v} damage soaked up`);
   add("felled", "☠️", "Foe-felling", top(crew, (c) => c.kills, (c) => c.name), (v) => `${v} foe${v === 1 ? "" : "s"} felled`);
   add("floor", "🪦", "Kissed the floor", top(crew, (c) => c.downed, (c) => c.name), (v) => `knocked down ${v} time${v === 1 ? "" : "s"}`);
+  add("toasted", "🍻", "Toast of the table", top(tally("r"), (r) => r.n, (r) => r.name), (v) => `${v} mug${v === 1 ? "" : "s"} raised to them`);
+  add("cheer", "🥂", "Biggest cheerleader", top(tally("f"), (r) => r.n, (r) => r.name), (v) => `raised ${v} mug${v === 1 ? "" : "s"} to others`);
   add("nat20", "🔥", "Luck of the dice", top(natRows, (r) => r.n20, (r) => r.name), (v) => `${v} natural 20${v === 1 ? "" : "s"}`);
   add("grumble", "🍺", "The Gnoll's Grumble", top(natRows, (r) => r.n1, (r) => r.name), (v) => `${v} natural 1${v === 1 ? "" : "s"}. The dice are grumbling.`);
   return { awards, fights: counted, rounds, felled, startedAt: since };

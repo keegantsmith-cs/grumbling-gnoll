@@ -610,3 +610,15 @@ button.big { font-size: 18px; padding: 10px 22px; min-height: 44px; }
 .spot-card { padding: 10px 0; border-top: 1px solid var(--line); }
 .spot-area { margin-top: 4px; font-size: 14px; }
 .spot-card textarea { margin-bottom: 4px; }
+
+/* ----- toasts (raising a mug) ----- */
+.mug-layer { position: fixed; left: 0; right: 0; bottom: 84px; z-index: 140; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; padding: 0 12px; }
+.mug-pop { display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 22px; background: #2a2216; border: 1px solid var(--gold); box-shadow: 0 6px 20px #000b; animation: mug-float 4.2s ease-out forwards; }
+.mug-pop.to-me { font-size: 18px; padding: 10px 20px; border-width: 2px; box-shadow: 0 0 24px #c79a3b88, 0 6px 20px #000b; }
+.mug-icon { font-size: 22px; display: inline-block; animation: mug-tilt 1s ease-in-out 2; }
+@keyframes mug-float { 0% { opacity: 0; transform: translateY(30px) scale(.9); } 10% { opacity: 1; transform: translateY(0) scale(1); } 80% { opacity: 1; transform: translateY(-20px); } 100% { opacity: 0; transform: translateY(-40px); } }
+@keyframes mug-tilt { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-18deg); } }
+@media (prefers-reduced-motion: reduce) { .mug-pop { animation: mug-fade 4.2s linear forwards; } .mug-icon { animation: none; } @keyframes mug-fade { 0%, 85% { opacity: 1; } 100% { opacity: 0; } } }
+.toast-picker { position: relative; display: inline-block; }
+.toast-menu { position: absolute; bottom: 100%; right: 0; margin-bottom: 6px; z-index: 60; display: flex; flex-direction: column; gap: 4px; min-width: 150px; max-height: 260px; overflow: auto; }
+@media (max-width: 700px) { .mug-layer { bottom: auto; top: 96px; } }

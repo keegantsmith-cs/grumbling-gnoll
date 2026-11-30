@@ -5,10 +5,12 @@ import { Markdown } from "./Markdown";
 import { useStatus } from "../hooks";
 import { diceSettings } from "./DiceTray";
 import { api } from "../api";
+import { ToastButton, ToastPicker } from "./Toasts";
 
 const DICE = ["d4", "d6", "d8", "d10", "d12", "d20", "d100"];
 
 export function ChatPanel({ campaign, live }: { campaign: Campaign; live: CampaignSocket }) {
+  const { status } = useStatus();
   const [text, setText] = useState("");
   const [secret, setSecret] = useState(false);
   const [anim, setAnim] = useState(diceSettings.animation);
@@ -38,6 +40,7 @@ export function ChatPanel({ campaign, live }: { campaign: Campaign; live: Campai
         <button onClick={() => roll("2d20kh1", "advantage")} title="Roll a d20 with advantage">Adv</button>
         <button onClick={() => roll("2d20kl1", "disadvantage")} title="Roll a d20 with disadvantage">Dis</button>
         <span className="dice-opts">
+          <ToastPicker campaign={campaign} me={status.user!.id} />
           {campaign.isDM ? (
             <label className="inline" style={{ fontSize: 13, margin: 0 }} title="Your rolls are hidden from players unless you tick this">
               <input type="checkbox" checked={secret} onChange={(e) => setSecret(e.target.checked)} /> Show players
@@ -69,6 +72,8 @@ function Message({ m, live, isDM, campaignId }: { m: ChatMsg; live: CampaignSock
   const header = (
     <div className="who">
       {m.name}
+      {/* raise a mug to whoever said or rolled this */}
+      {m.userId != null && m.userId !== status.user?.id && !whisper && m.kind !== "bard" && <ToastButton className="link journal-save" campaignId={campaignId} toUserId={m.userId} name={m.name} />}
       {/* players can keep any message (an NPC conversation, a handout) in their character's journal */}
       {!isDM && m.kind !== "roll" && <button type="button" className="link journal-save" title="Keep this in my character's journal" aria-label="Save to my character's journal"
         onClick={() => api.post(`/campaigns/${campaignId}/journal-from-chat`, { messageId: m.id }).then((r: any) => toast(`Saved to ${r.characterName}'s journal`)).catch((e) => toast((e as Error).message))}>📖</button>}

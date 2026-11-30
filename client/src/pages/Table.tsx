@@ -1,3 +1,4 @@
+import { ToastButton } from "../components/Toasts";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Stage, Layer, Image as KImage, Rect, Circle, Group, Text, Line, Shape } from "react-konva";
 import type Konva from "konva";
@@ -574,7 +575,7 @@ function TokenEditor({ t, isDM, canEdit, live, close, campaign, map, openCombat 
   const save = (patch: Partial<Token>) => live.socket?.emit("token:update", { id: t.id, ...patch });
   return (
     <div>
-      <div className="panel-head"><h3>{t.name}</h3>{canEdit && <button className="small" onClick={openCombat} title="Open this token in the Combat tab">⚔ Combat</button>}<button className="small" aria-label="Close" onClick={close}>✕</button></div>
+      <div className="panel-head"><h3>{t.name}</h3>{t.characterId != null && <ToastButton campaignId={campaign.id} toCharacterId={t.characterId} name={t.name} />}{canEdit && <button className="small" onClick={openCombat} title="Open this token in the Combat tab">⚔ Combat</button>}<button className="small" aria-label="Close" onClick={close}>✕</button></div>
       {!canEdit && <p className="muted">You can't control this token.</p>}
       {canEdit && (
         <>
