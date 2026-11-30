@@ -20,6 +20,7 @@ import { HandoutOverlay, HandoutsTab } from "../components/Handouts";
 import { LootTab } from "../components/Loot";
 import { Tonight } from "./Tonight";
 import { MomentBanner, useMoments } from "../moments";
+import { History } from "./History";
 
 export interface Campaign {
   id: number; name: string; description: string; rulesVersion: "2014" | "2024"; showMonsterResults: boolean; dmUserId: number; dmName: string;
@@ -62,6 +63,7 @@ export function CampaignPage({ id, tab, sub }: { id: number; tab: string; sub?: 
     ...(dm ? ([["maps", "🗺️ Maps"], ["adventures", "📚 Adventures"]] as [string, string][]) : []),
     ...(dm ? ([["ambience", "🎵 Ambience"], ["handouts", "📜 Handouts"], ["loot", "💰 Loot"]] as [string, string][]) : []),
     ["compendium", "📖 Compendium"],
+    ["history", "🕰️ History"],
     ...(dm ? ([["assistant", "🧙 AI Assistant"], ["convert", "🔄 Convert editions"]] as [string, string][]) : []),
     ["settings", dm ? "⚙️ Settings" : "ℹ️ About"],
     ["help", "❓ How to play"],
@@ -102,6 +104,7 @@ export function CampaignPage({ id, tab, sub }: { id: number; tab: string; sub?: 
           {tab === "approvals" && dm && <Approvals campaign={campaign} data={approvals.data} reload={approvals.reload} />}
           {tab === "maps" && dm && <MapsTab campaign={campaign} live={live} onChange={reload} />}
           {tab === "adventures" && dm && <Adventures campaign={campaign} changed={live.changed} openId={sub} />}
+          {tab === "history" && <History campaign={campaign} openId={sub} changed={live.changed} />}
           {tab === "compendium" && <Compendium campaign={campaign} changed={live.changed} />}
           {tab === "assistant" && dm && <Assistant campaign={campaign} />}
           {tab === "convert" && dm && <Converter campaign={campaign} changed={live.changed} />}
