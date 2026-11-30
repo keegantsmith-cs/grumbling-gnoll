@@ -464,3 +464,12 @@ CREATE TABLE IF NOT EXISTS nights (
 );
 CREATE INDEX IF NOT EXISTS idx_nights ON nights(campaign_id);
 `);
+
+// Which shared recaps each person has already read (so "Previously on..." shows once per person)
+db.exec(`
+CREATE TABLE IF NOT EXISTS recap_seen (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  recap_id INTEGER NOT NULL REFERENCES session_recaps(id) ON DELETE CASCADE,
+  PRIMARY KEY (user_id, recap_id)
+);
+`);

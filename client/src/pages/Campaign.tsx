@@ -20,6 +20,7 @@ import { HandoutOverlay, HandoutsTab } from "../components/Handouts";
 import { LootTab } from "../components/Loot";
 import { Tonight } from "./Tonight";
 import { NightOverlay } from "../components/LastOrders";
+import { PreviouslyOn } from "../components/PreviouslyOn";
 import { MomentBanner, useMoments } from "../moments";
 import { History } from "./History";
 
@@ -75,6 +76,7 @@ export function CampaignPage({ id, tab, sub }: { id: number; tab: string; sub?: 
       <DiceTray />
       <HandoutOverlay live={live} isDM={dm} />
       <NightOverlay live={live} />
+      <PreviouslyOn campaign={campaign} live={live} />
       <MomentBanner banner={moments.banner} dismiss={moments.dismiss} />
       <div className="tabs">
         <span className="brand" style={{ alignSelf: "center", marginRight: 12, whiteSpace: "nowrap" }}>{campaign.name}</span>

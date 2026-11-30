@@ -22,6 +22,26 @@ recapRoutes.get("/campaigns/:id/recaps", (req, res) => {
   res.json(rows.map((r) => out(r, isDM)));
 });
 
+/**
+ * "Previously on...": the newest shared recap this player hasn't read yet (players' version only, never the DM's notes).
+ * The DM wrote it, so the DM never gets the card.
+ */
+recapRoutes.get("/campaigns/:id/recaps/unseen", (req, res) => {
+  const { id, isDM } = campaignAccess(req);
+  if (isDM) return res.json(null);
+  const r = one("SELECT * FROM session_recaps WHERE campaign_id = ? AND shared = 1 AND id NOT IN (SELECT recap_id FROM recap_seen WHERE user_id = ?) ORDER BY id DESC LIMIT 1", id, req.user!.id);
+  res.json(r ? { id: r.id, title: r.title, playerRecap: r.player_recap, createdAt: r.created_at } : null);
+});
+
+/** Mark a shared recap (and any older ones) as read, so only the newest ever pops up. */
+recapRoutes.post("/recaps/:rid/seen", (req, res) => {
+  const r = one("SELECT * FROM session_recaps WHERE id = ?", num(req.params.rid));
+  if (!r || !r.shared) throw new HttpError(404, "Recap not found");
+  campaignAccessById(r.campaign_id, req.user!.id, false);
+  run("INSERT OR IGNORE INTO recap_seen (user_id, recap_id) SELECT ?, id FROM session_recaps WHERE campaign_id = ? AND shared = 1 AND id <= ?", req.user!.id, r.campaign_id, r.id);
+  res.json({ ok: true });
+});
+
 /** Turn chat into a readable log for the AI. */
 export function chatLog(campaignId: number, fromId: number, hours: number | null) {
   const rows = all(

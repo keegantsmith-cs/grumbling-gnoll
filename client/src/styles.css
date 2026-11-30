@@ -573,3 +573,7 @@ body.your-turn::after { content: ""; position: fixed; inset: 0; z-index: 140; po
 .night-you { margin: 10px 0 0; padding: 8px 12px; border: 1px dashed var(--gold); border-radius: 8px; text-align: center; }
 @keyframes night-in { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .night-award { animation: none; opacity: 1; } }
+.previously-card { max-width: min(640px, 100%); }
+.previously-card .night-sub { text-align: center; font-style: italic; letter-spacing: .12em; text-transform: uppercase; font-size: 13px; }
+.prev-title { text-align: center; font-family: Cinzel, serif; font-size: 18px; margin: 4px 0 10px; }
+.prev-body { max-height: 52vh; overflow: auto; padding-right: 6px; }
