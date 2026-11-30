@@ -12,7 +12,7 @@ import { ALIGNMENTS, EXTRA_CLASSES, backgroundsFor, speciesFor, subclassesFor } 
 import { StatusPill } from "./Home";
 import { FullBody, Portrait } from "../components/Portrait";
 import { Markdown } from "../components/Markdown";
-import { LookupCampaign, SrdInfo, SrdInput, spellSummary, type SrdEntry } from "../components/SrdLookup";
+import { LookupCampaign, RuleInfo, SrdInfo, SrdInput, spellSummary, type SrdEntry } from "../components/SrdLookup";
 
 type Roll = (expr: string, label: string) => void;
 
@@ -103,6 +103,21 @@ export function CharacterPage({ id, roll, onDone, changed }: { id: number; roll?
       {(c.ownerId === status.user?.id || c.isDM) && <Suggestions id={id} name={d.name} isDM={c.isDM} isOwner={c.ownerId === status.user?.id} />}
       {c.campaignId && c.status === "approved" && (c.ownerId === status.user?.id || c.isDM) && <TreasureCard id={id} name={d.name} changed={changed} />}
       {c.campaignId && <CharacterJournal id={id} name={d.name} isOwner={c.ownerId === status.user?.id} />}
+
+      {/* Look up what the character's class, subclass, species and background do (outside the editing area, so everyone can use it) */}
+      {(d.species || d.background || d.classes.some((x) => x.name)) && (
+        <div className="lookup-row" aria-label="Look up rules">
+          <span className="muted">📚 Look up:</span>
+          {d.classes.filter((x) => x.name).map((x, i) => (
+            <span key={i} className="lookup-group">
+              <RuleInfo kind="class" name={x.name} rules={d.rulesVersion} label={x.name} />
+              {x.subclass && <RuleInfo kind="subclass" name={x.subclass} parent={x.name} rules={d.rulesVersion} label={x.subclass} />}
+            </span>
+          ))}
+          {d.species && <RuleInfo kind="species" name={d.species} rules={d.rulesVersion} label={d.species} />}
+          {d.background && <RuleInfo kind="background" name={d.background} rules={d.rulesVersion} label={d.background} />}
+        </div>
+      )}
 
       <fieldset disabled={!canEdit} style={{ border: 0, padding: 0, margin: 0 }}>
         <div className="card">

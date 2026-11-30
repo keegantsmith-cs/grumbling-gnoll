@@ -255,3 +255,115 @@ function SrdDetails({ e }: { e: SrdEntry }) {
     </div>
   );
 }
+
+// ---------- classes, subclasses, species, backgrounds and feats ----------
+
+export type RuleKind = "class" | "subclass" | "species" | "background" | "feat";
+const RULE_WORD: Record<RuleKind, string> = { class: "class", subclass: "subclass", species: "species", background: "background", feat: "feat" };
+
+/**
+ * "ⓘ" for a class, subclass, species, background or feat: the campaign's own description if the DM (or a player) added one,
+ * else the free SRD text, else a way to add one (with an optional AI summary in its own words).
+ */
+export function RuleInfo({ kind, name, parent, rules, label }: { kind: RuleKind; name: string; parent?: string; rules: string; label?: string }) {
+  const campaignId = useContext(LookupCampaign);
+  const [state, setState] = useState<{ srd?: any; custom?: any; none?: boolean } | null>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("keydown", esc);
+    return () => document.removeEventListener("keydown", esc);
+  }, [open]);
+  const n = name.trim();
+  if (!n) return null;
+  const show = async () => {
+    setOpen(true);
+    setState(null);
+    if (campaignId) {
+      try {
+        const c = await api.get<any>(`/campaigns/${campaignId}/compendium/lookup?kind=note&name=${encodeURIComponent(n)}`);
+        if (c) { setState({ custom: c }); return; }
+      } catch { /* fall through to the SRD */ }
+    }
+    try { setState({ srd: await api.get<any>(`/srd/rules/${kind}/${encodeURIComponent(n)}?rules=${rules}${parent ? `&parent=${encodeURIComponent(parent)}` : ""}`) }); }
+    catch { setState({ none: true }); }
+  };
+  return (
+    <>
+      <button type="button" className="small rule-info" title={`What is ${n}?`} aria-label={`About ${n}`} onClick={show}>ⓘ{label ? ` ${label}` : ""}</button>
+      {open && (
+        <div onClick={() => setOpen(false)} style={{ position: "fixed", inset: 0, background: "#000a", zIndex: 160, display: "grid", placeItems: "center", padding: 16 }}>
+          <div className="card" role="dialog" aria-label={n} onClick={(e) => e.stopPropagation()} style={{ maxWidth: 680, width: "100%", maxHeight: "88vh", overflow: "auto", marginBottom: 0 }}>
+            <div className="row">
+              <h2 className="grow" style={{ margin: 0 }}>{state?.srd?.name ?? state?.custom?.name ?? n}</h2>
+              <button className="small" onClick={() => setOpen(false)} aria-label="Close">✕</button>
+            </div>
+            {!state && <p className="muted">Looking it up…</p>}
+            {state?.custom && (
+              <>
+                <p className="muted" style={{ fontSize: 12 }}>From your campaign's Compendium{state.custom.status === "draft" ? " · draft waiting for the DM" : ""} · {state.custom.source}{state.custom.data?.source_page ? ` · ${state.custom.data.source_page}` : ""}</p>
+                <Markdown text={state.custom.data?.markdown ?? ""} />
+              </>
+            )}
+            {state?.srd && (
+              <>
+                <p className="muted" style={{ marginTop: 4 }}><i>{[state.srd.parent && `${state.srd.parent} ${RULE_WORD[kind]}`, state.srd.summary, `${state.srd.rules} rules`].filter(Boolean).join(" · ")}</i></p>
+                {state.srd.name.toLowerCase() !== n.toLowerCase() && <p className="muted" style={{ fontSize: 12 }}>Closest match in the free rules for "{n}".</p>}
+                <Markdown text={state.srd.text} />
+                <p className="muted" style={{ fontSize: 11, marginBottom: 0 }}>{state.srd.license}</p>
+              </>
+            )}
+            {state?.none && (campaignId
+              ? <AddRuleNote campaignId={campaignId} kind={kind} name={n} parent={parent} onSaved={(c) => setState({ custom: c })} />
+              : <p className="muted">"{n}" isn't in the free rules. Open this character inside a campaign to add a description to the campaign's Compendium.</p>)}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** For a subclass, species, background or feat from another book: write a description (or let the AI draft a short summary). */
+function AddRuleNote({ campaignId, kind, name, parent, onSaved }: { campaignId: number; kind: RuleKind; name: string; parent?: string; onSaved: (entry: any) => void }) {
+  const { status, toast } = useStatus();
+  const [text, setText] = useState("");
+  const [source, setSource] = useState("");
+  const [hint, setHint] = useState("");
+  const [notes, setNotes] = useState("");
+  const [busy, setBusy] = useState(false);
+  const title = kind === "subclass" && parent ? `${name} (${parent} subclass)` : name;
+  async function draft() {
+    setBusy(true);
+    try {
+      const r = await api.post<{ description: string; source_page: string; conversion_notes: string }>(`/campaigns/${campaignId}/compendium/ai-describe`, { kind, name, parent, hint });
+      setText(r.description); setSource(r.source_page); setNotes(r.conversion_notes);
+    } catch (e) { toast((e as Error).message); }
+    finally { setBusy(false); }
+  }
+  async function save() {
+    try {
+      const r = await api.post(`/campaigns/${campaignId}/compendium/custom`, { kind: "note", name: title, data: { markdown: text, about: kind, parent: parent ?? "", source_page: source } });
+      toast(r.status === "approved" ? "Saved to the Compendium. Everyone in the campaign can look it up now." : "Saved. Your DM will review it, and you can already see it.");
+      onSaved({ id: r.id, kind: "note", name: title, data: { markdown: text, source_page: source }, status: r.status, source: "just added" });
+    } catch (e) { toast((e as Error).message); }
+  }
+  return (
+    <div>
+      <p className="muted">"{name}" isn't in the free rules that come with the site (they include one subclass per class, the main species, and a few backgrounds and feats). It's probably from another book. Add a description so everyone in the campaign can look it up.</p>
+      {status.aiEnabled && (
+        <div className="row" style={{ marginBottom: 8 }}>
+          <input className="grow" value={hint} onChange={(e) => setHint(e.target.value)} placeholder="Optional hint for the AI: which book, anything special…" />
+          <button disabled={busy} onClick={draft} title="A short summary in the AI's own words, for your group's private reference">{busy ? "Writing…" : "✨ Draft a summary with AI"}</button>
+        </div>
+      )}
+      <label>Description (what it gives a character; **bold**, - lists)
+        <textarea rows={9} value={text} onChange={(e) => setText(e.target.value)} placeholder={`e.g. **${kind === "subclass" ? "Spellcasting" : "Feature name"}** (level 3). What it does at the table…`} />
+      </label>
+      <label>Source (book and page, or "homebrew")<input value={source} onChange={(e) => setSource(e.target.value)} /></label>
+      {notes && <div className="notice"><b>AI notes:</b> {notes}</div>}
+      <p className="muted" style={{ fontSize: 12 }}>Summaries are in your own words (or the AI's), for your group only. Please don't paste whole pages from a book.</p>
+      <button className="primary" disabled={!text.trim()} onClick={save}>Save to the Compendium</button>
+    </div>
+  );
+}

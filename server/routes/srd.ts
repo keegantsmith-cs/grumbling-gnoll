@@ -25,10 +25,57 @@ export function srdSpell(name: string) {
   return srd().spells.find((s) => s.name.toLowerCase() === n) ?? null;
 }
 
+// ---------- classes, subclasses, species, backgrounds and feats (srd/srd-rules.json) ----------
+export type RuleKind = "class" | "subclass" | "species" | "background" | "feat";
+type RuleEntry = { rules: "2014" | "2024"; kind: RuleKind; name: string; parent?: string; summary?: string; text: string };
+let rulesData: { license: string; entries: RuleEntry[] } | null = null;
+const rulesDb = () => (rulesData ??= JSON.parse(fs.readFileSync(path.resolve("srd/srd-rules.json"), "utf8")) as { license: string; entries: RuleEntry[] });
+
+/** Names written different ways ("School of Evocation" / "Evocation", "Gnome (Rock)" / "Rock Gnome") end up the same. */
+const PREFIXES = /^(path of the|path of|college of|circle of the|circle of|oath of the|oath of|way of the|way of|warrior of the|school of|elven lineage:|gnomish lineage:|draconic ancestor:|giant ancestry:|the)\s+/;
+const SUFFIXES = /\s+(domain|patron|sorcery|archetype|tradition)$/;
+export function ruleKey(name: string) {
+  let n = name.toLowerCase().replace(/['’]/g, "").replace(/\s+/g, " ").trim();
+  for (let i = 0; i < 2; i++) n = n.replace(PREFIXES, "").replace(SUFFIXES, "");
+  return n.trim();
+}
+/** The ways to look a dropdown name up: "Elf (High Elf)" tries "elf (high elf)", "high elf", then "elf". */
+function candidates(name: string) {
+  const m = name.match(/^(.*?)\s*\((.*)\)\s*$/);
+  if (!m) return [name];
+  const [, base, inner] = m;
+  return [name, inner, `${inner} ${base}`, `${base} ${inner}`, base];
+}
+
+/** The free-rules description of a class, subclass, species, background or feat, preferring the campaign's rules version. */
+export function findRule(kind: RuleKind, name: string, rules: string, parent?: string): RuleEntry | null {
+  const list = rulesDb().entries.filter((e) => e.kind === kind);
+  const prefer = rules === "2024" ? ["2024", "2014"] : ["2014", "2024"];
+  for (const cand of candidates(name)) {
+    const key = ruleKey(cand);
+    if (!key) continue;
+    for (const r of prefer) {
+      const hits = list.filter((e) => e.rules === r && ruleKey(e.name) === key);
+      const best = (parent ? hits.find((e) => !e.parent || e.parent.toLowerCase() === parent.toLowerCase()) : undefined) ?? hits[0];
+      if (best) return best;
+    }
+  }
+  return null;
+}
+
 export const srdRoutes = Router();
 srdRoutes.use(requireUser);
 
 srdRoutes.get("/srd/license", (_req, res) => res.json({ license: srd().license }));
+
+// /api/srd/rules/subclass/Thief?rules=2014&parent=Rogue
+srdRoutes.get("/srd/rules/:kind/:name", (req, res) => {
+  const kind = req.params.kind as RuleKind;
+  if (!["class", "subclass", "species", "background", "feat"].includes(kind)) throw new HttpError(404, "Unknown type");
+  const e = findRule(kind, decodeURIComponent(req.params.name), String(req.query.rules ?? "2014"), req.query.parent ? String(req.query.parent) : undefined);
+  if (!e) throw new HttpError(404, "Not in the free SRD");
+  res.json({ ...e, license: e.rules === "2024" ? "Text from the System Reference Document 5.2 by Wizards of the Coast LLC, CC-BY-4.0." : "Text from the System Reference Document 5.1 by Wizards of the Coast LLC, CC-BY-4.0." });
+});
 
 // /api/srd/search?type=spell&q=fire&limit=10  (type may be comma-separated)
 srdRoutes.get("/srd/search", (req, res) => {

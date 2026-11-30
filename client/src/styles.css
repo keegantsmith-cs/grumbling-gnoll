@@ -578,3 +578,8 @@ body.your-turn::after { content: ""; position: fixed; inset: 0; z-index: 140; po
 .prev-title { text-align: center; font-family: Cinzel, serif; font-size: 18px; margin: 4px 0 10px; }
 .prev-body { max-height: 52vh; overflow: auto; padding-right: 6px; }
 .chat-msg.bard { border-left: 3px solid var(--gold); background: #2a2216; }
+
+/* "Look up" row on the character sheet: ⓘ buttons for class, subclass, species, background */
+.lookup-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 10px; font-size: 13px; }
+.lookup-group { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.rule-info { white-space: nowrap; }

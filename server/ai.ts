@@ -933,6 +933,38 @@ ${hint ? `The player/DM says: ${hint}\n` : ""}${related ? `\nSimilar entries alr
   }
 }
 
+const RuleSummarySchema = z.object({ description: z.string(), source_page: z.string(), conversion_notes: z.string() });
+const RULE_LABEL: Record<string, string> = { class: "class", subclass: "subclass", species: "species (race)", background: "background", feat: "feat" };
+
+/**
+ * A short reference for a subclass, species, background or feat that isn't in the free SRD (e.g. from the Player's Handbook),
+ * for this group's private Compendium. Always a summary in the AI's own words: published text is never quoted.
+ */
+export async function describeRule(ctx: CampaignContext, userId: number, kind: string, name: string, parent: string, hint: string, related = "") {
+  const anthropic = getClient();
+  const prompt = `Write a short reference for the D&D 5th Edition (${ctx.rulesVersion} rules) ${RULE_LABEL[kind] ?? kind} "${name}"${parent ? ` (${kind === "subclass" ? `a ${parent} subclass` : `of ${parent}`})` : ""}, for this group's private campaign reference.
+${hint ? `The player/DM says: ${hint}\n` : ""}${related ? `\nSimilar entries already in this campaign's Compendium (from the group's own books). If one IS this, base the reference on it:\n${related}\n` : ""}
+- If it's a known published option, summarize what it gives a character, accurately, in your own words. Never quote or closely paraphrase the book's text. Put the book it comes from in source_page if you know it.
+- description: Markdown, under 350 words: one or two sentences on the idea, then each feature as "**Name** (level N). what it does at the table" (levels only where they apply).
+- If you don't recognize it, say so in conversion_notes and give only a brief, clearly-marked suggestion.
+- conversion_notes: anything uncertain or worth the DM double-checking ("" if none).`;
+  try {
+    const msg = await anthropic.beta.messages.parse({
+      ...callParams("assistant"),
+      max_tokens: 4000,
+      output_config: { effort: "low", format: betaZodOutputFormat(RuleSummarySchema) },
+      system: campaignSystem(ctx),
+      messages: [{ role: "user", content: prompt }],
+    });
+    checkStop(msg);
+    if (!msg.parsed_output) throw new AIError("The description came back in an unexpected format. Try again.");
+    logUsage(ctx.id, userId, `describe-${kind}`, name, { name }, msg);
+    return msg.parsed_output;
+  } catch (e) {
+    friendlyError(e);
+  }
+}
+
 // ---------- Condensing long campaign notes (they're sent with every AI request) ----------
 
 export async function condenseNotes(ctx: CampaignContext, userId: number, notes: string): Promise<string> {

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { LookupCampaign, RuleInfo } from "../components/SrdLookup";
 import { api } from "../api";
 import { useStatus } from "../hooks";
 import {
@@ -194,6 +195,7 @@ export function CharacterWizard({ campaignId, rules, onDone, onCancel }: { campa
             ))}
           </div>
           <label style={{ marginTop: 10 }}>Or type another (from another book or homebrew)<input value={speciesFor(rules).includes(species) ? "" : species} onChange={(e) => { setSpecies(e.target.value); setChosenBonus({}); }} /></label>
+          {species && <div className="lookup-row" style={{ marginTop: 8 }}><LookupCampaign.Provider value={campaignId ?? null}><RuleInfo kind="species" name={species} rules={rules} label={`About ${species}`} /></LookupCampaign.Provider></div>}
           {sp2014 && (
             <p className="notice">
               {Object.entries(sp2014.bonuses).map(([a, v]) => `${ABILITY_NAMES[a as Ability]} +${v}`).join(", ") || "No fixed ability bonuses"}
@@ -227,6 +229,14 @@ export function CharacterWizard({ campaignId, rules, onDone, onCancel }: { campa
               </select>
             </label>
           )}
+          {cls && (
+            <div className="lookup-row" style={{ marginTop: 8 }}>
+              <LookupCampaign.Provider value={campaignId ?? null}>
+                <RuleInfo kind="class" name={cls} rules={rules} label={`About the ${cls}`} />
+                {subclass && <RuleInfo kind="subclass" name={subclass} parent={cls} rules={rules} label={`About ${subclass}`} />}
+              </LookupCampaign.Provider>
+            </div>
+          )}
           {info && <p className="notice">Saving throws: {info.saves.map((a) => ABILITY_NAMES[a]).join(" and ")} · Hit die d{info.hitDie}{info.spellAbility ? ` · Casts spells with ${ABILITY_NAMES[info.spellAbility]}` : ""}</p>}
         </div>
       )}
@@ -241,6 +251,7 @@ export function CharacterWizard({ campaignId, rules, onDone, onCancel }: { campa
             ))}
           </div>
           <label style={{ marginTop: 10 }}>Or type another<input value={backgroundsFor(rules).includes(background) ? "" : background} onChange={(e) => setBackground(e.target.value)} /></label>
+          {background && <div className="lookup-row" style={{ marginTop: 8 }}><LookupCampaign.Provider value={campaignId ?? null}><RuleInfo kind="background" name={background} rules={rules} label={`About ${background}`} /></LookupCampaign.Provider></div>}
           {bgSkills.length > 0 && <p className="notice">Skills: {bgSkills.map(skillName).join(", ")}{rules === "2024" && BACKGROUND_ABILITIES_2024[background] ? ` · Raises ${BACKGROUND_ABILITIES_2024[background].map((a) => ABILITY_NAMES[a]).join(", ")}` : ""}</p>}
         </div>
       )}

@@ -5,7 +5,7 @@ import { all, one, parseJSON, run } from "../db.ts";
 import { requireUser } from "../auth.ts";
 import { campaignAccess, campaignAccessById, campaignContext, HttpError, num, pdfUpload, publicCampaignContext } from "../helpers.ts";
 import { notify } from "../realtime.ts";
-import { aiEnabled, convertPdfChunk, describeThing, EDITIONS, npcStatBlock } from "../ai.ts";
+import { aiEnabled, convertPdfChunk, describeRule, describeThing, EDITIONS, npcStatBlock } from "../ai.ts";
 import { discordAlertDM } from "../discord.ts";
 
 export const compendiumRoutes = Router();
@@ -133,17 +133,21 @@ compendiumRoutes.get("/campaigns/:id/compendium/search", (req, res) => {
 compendiumRoutes.post("/campaigns/:id/compendium/custom", (req, res) => {
   const { id, isDM } = campaignAccess(req);
   const b = req.body ?? {};
-  const kind = b.kind === "spell" ? "spell" : "item";
+  // items and spells, or a note describing a subclass, species, background or feat from another book
+  const kind = b.kind === "spell" ? "spell" : b.kind === "note" ? "note" : "item";
   const name = String(b.name ?? b.data?.name ?? "").trim().slice(0, 120);
   if (!name) throw new HttpError(400, "Give it a name");
-  const data = { ...(b.data ?? {}), name };
+  const data = kind === "note"
+    ? { markdown: String(b.data?.markdown ?? "").slice(0, 20000), about: String(b.data?.about ?? "").slice(0, 40), parent: String(b.data?.parent ?? "").slice(0, 60), source_page: String(b.data?.source_page ?? "").slice(0, 120) }
+    : { ...(b.data ?? {}), name };
+  if (kind === "note" && !data.markdown.trim()) throw new HttpError(400, "Write the description first");
   if (JSON.stringify(data).length > 60000) throw new HttpError(400, "That's too long");
   const r = run(
     "INSERT INTO compendium (campaign_id, kind, name, data, source, source_edition, status, player_visible, created_by) VALUES (?,?,?,?,?,?,?,?,?)",
     id, kind, name, JSON.stringify(data), isDM ? "Added by the DM" : `Added by ${req.user!.display_name}`, "5e",
     isDM ? "approved" : "draft", isDM ? (b.playerVisible === false ? 0 : 1) : 1, req.user!.id,
   );
-  if (!isDM) discordAlertDM(id, "📖 New item details to review", `**${req.user!.display_name}** added details for **${name}**. It's a draft in the Compendium until you approve it.`, `/#/c/${id}/compendium`);
+  if (!isDM) discordAlertDM(id, kind === "note" ? "📖 New rules description to review" : "📖 New item details to review", `**${req.user!.display_name}** added details for **${name}**. It's a draft in the Compendium until you approve it.`, `/#/c/${id}/compendium`);
   notify(id, "compendium");
   res.json({ id: Number(r.lastInsertRowid), status: isDM ? "approved" : "draft" });
 });
@@ -154,9 +158,15 @@ compendiumRoutes.post("/campaigns/:id/compendium/ai-describe", async (req, res) 
   if (!aiEnabled()) throw new HttpError(400, "AI isn't set up on this server yet");
   const name = String(req.body?.name ?? "").trim().slice(0, 120);
   if (!name) throw new HttpError(400, "Give it a name");
+  const { isDM } = campaignAccess(req);
+  // a subclass, species, background or feat from another book: a short summary in the AI's own words
+  if (["class", "subclass", "species", "background", "feat"].includes(req.body?.kind)) {
+    const related = searchVisible(id, req.user!.id, isDM, ["note"], name, 3).filter((r) => r.match >= 0.5)
+      .map((r) => `"${r.name}" (${r.source || "Compendium"}): ${JSON.stringify(r.data).slice(0, 2500)}`).join("\n\n");
+    return res.json(await describeRule(isDM ? campaignContext(id) : publicCampaignContext(id), req.user!.id, req.body.kind, name, String(req.body?.parent ?? "").slice(0, 60), String(req.body?.hint ?? "").slice(0, 500), related));
+  }
   const kind = req.body?.kind === "spell" ? "spell" : "item";
   // Give the AI anything similar already in the Compendium (e.g. converted from a PDF) to work from
-  const { isDM } = campaignAccess(req);
   const related = searchVisible(id, req.user!.id, isDM, [kind], name, 3).filter((r) => r.match >= 0.5)
     .map((r) => `"${r.name}" (${r.source || "Compendium"}): ${JSON.stringify(r.data).slice(0, 2500)}`).join("\n\n");
   // Players read the answer, so they get the AI without the DM's private notes
