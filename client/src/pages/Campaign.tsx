@@ -19,6 +19,7 @@ import { AmbienceTab } from "../components/AmbienceTab";
 import { HandoutOverlay, HandoutsTab } from "../components/Handouts";
 import { LootTab } from "../components/Loot";
 import { Tonight } from "./Tonight";
+import { MomentBanner, useMoments } from "../moments";
 
 export interface Campaign {
   id: number; name: string; description: string; rulesVersion: "2014" | "2024"; showMonsterResults: boolean; dmUserId: number; dmName: string;
@@ -39,6 +40,8 @@ export function CampaignPage({ id, tab, sub }: { id: number; tab: string; sub?: 
     const strip = tabStrip.current, on = strip?.querySelector<HTMLElement>(".active");
     if (strip && on) strip.scrollTo({ left: on.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2 });
   }, [tab, !!campaign]);
+  const { status } = useStatus();
+  const moments = useMoments(live, id, status.user?.id ?? 0, !!campaign?.isDM);
   const approvals = useLoad<any[]>(campaign?.isDM ? `/campaigns/${id}/approvals` : null, [campaign?.isDM]);
 
   useEffect(() => {
@@ -68,6 +71,7 @@ export function CampaignPage({ id, tab, sub }: { id: number; tab: string; sub?: 
     <>
       <DiceTray />
       <HandoutOverlay live={live} isDM={dm} />
+      <MomentBanner banner={moments.banner} dismiss={moments.dismiss} />
       <div className="tabs">
         <span className="brand" style={{ alignSelf: "center", marginRight: 12, whiteSpace: "nowrap" }}>{campaign.name}</span>
         <span className="tabs-break" aria-hidden="true" />

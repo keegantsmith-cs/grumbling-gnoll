@@ -4,12 +4,12 @@ import { useSyncExternalStore } from "react";
 
 export type AmbienceMode = "repeat" | "scene" | "once";
 export interface AmbienceState { playing: boolean; mode?: AmbienceMode; campaignId?: number; scene?: string; url?: string; volume?: number; elapsedMs?: number; startedAt?: number; trackId?: number; retune?: boolean }
-interface Settings { music: number; sfx: number; muted: boolean }
+interface Settings { music: number; sfx: number; muted: boolean; moments: boolean; turn: boolean }
 export interface AudioView { settings: Settings; unlocked: boolean; playing: boolean; scene: string }
 
 const KEY = "gnoll.audio";
 const load = (): Settings => {
-  try { const s = JSON.parse(localStorage.getItem(KEY) ?? "{}"); return { music: clamp(s.music ?? 0.6), sfx: clamp(s.sfx ?? 0.8), muted: !!s.muted }; } catch { return { music: 0.6, sfx: 0.8, muted: false }; }
+  try { const s = JSON.parse(localStorage.getItem(KEY) ?? "{}"); return { music: clamp(s.music ?? 0.6), sfx: clamp(s.sfx ?? 0.8), muted: !!s.muted, moments: s.moments !== false, turn: s.turn !== false }; } catch { return { music: 0.6, sfx: 0.8, muted: false, moments: true, turn: true }; }
 };
 const clamp = (n: number) => Math.max(0, Math.min(1, Number(n) || 0));
 
@@ -92,6 +92,25 @@ if (typeof window !== "undefined") {
   for (const ev of ["pointerdown", "keydown", "touchend"]) window.addEventListener(ev, unlock, { passive: true });
 }
 
+/** Play a few notes [frequency, start delay in seconds]. Quiet by default, scaled by the person's effects volume. */
+function tones(notes: number[][], type: OscillatorType, gain: number, length: number) {
+  if (settings.sfx <= 0) return;
+  try {
+    const ctx = new AudioContext();
+    const now = ctx.currentTime;
+    for (const [f, t] of notes) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, now + t);
+      g.gain.exponentialRampToValueAtTime(gain * settings.sfx, now + t + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + t + length);
+      o.connect(g).connect(ctx.destination);
+      o.start(now + t); o.stop(now + t + length + 0.05);
+    }
+    setTimeout(() => ctx.close().catch(() => {}), (length + 1.2) * 1000);
+  } catch { /* no audio available: the banner still shows */ }
+}
+
 export const audio = {
   /** The table's music changed (or we just joined). */
   setAmbience(state: AmbienceState) { want = state ?? { playing: false }; emit(); sync(); },
@@ -111,22 +130,15 @@ export const audio = {
     el.play().catch(() => {});
   },
   /** A short, soft chime (a handout appearing). Made in the browser, so there is no sound file to ship. */
-  chime() {
-    if (!unlocked || settings.muted || settings.sfx <= 0) return;
-    try {
-      const ctx = new AudioContext();
-      const now = ctx.currentTime;
-      [[523.25, 0], [659.25, 0.12], [783.99, 0.24]].forEach(([f, t]) => {
-        const o = ctx.createOscillator(), g = ctx.createGain();
-        o.type = "triangle"; o.frequency.value = f;
-        g.gain.setValueAtTime(0.0001, now + t);
-        g.gain.exponentialRampToValueAtTime(0.18 * settings.sfx, now + t + 0.03);
-        g.gain.exponentialRampToValueAtTime(0.0001, now + t + 0.9);
-        o.connect(g).connect(ctx.destination);
-        o.start(now + t); o.stop(now + t + 1);
-      });
-      setTimeout(() => ctx.close().catch(() => {}), 1600);
-    } catch { /* no audio available: the handout still appears */ }
+  chime() { if (unlocked && !settings.muted) tones([[523.25, 0], [659.25, 0.12], [783.99, 0.24]], "triangle", 0.18, 0.9); },
+  /** Little "stingers" for big moments, made in the browser (no sound files). Each person can switch them off. */
+  moment(kind: "fall" | "rise" | "victory" | "turn") {
+    if (!unlocked || settings.muted) return;
+    if (kind === "turn" ? !settings.turn : !settings.moments) return;
+    if (kind === "fall") tones([[392, 0], [329.63, 0.22], [261.63, 0.44], [196, 0.7]], "sawtooth", 0.1, 0.8);
+    else if (kind === "rise") tones([[261.63, 0], [329.63, 0.12], [392, 0.24], [523.25, 0.36]], "triangle", 0.16, 0.7);
+    else if (kind === "victory") tones([[392, 0], [392, 0.14], [392, 0.28], [523.25, 0.45], [659.25, 0.45], [783.99, 0.45]], "triangle", 0.15, 1.1);
+    else tones([[880, 0], [1174.66, 0.14]], "sine", 0.2, 0.6);
   },
 };
 

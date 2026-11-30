@@ -53,6 +53,8 @@ Added this session. These were checked in an emulated browser only, so **real so
 - [ ] **💰 Loot (DM tab):** hand out some coins to two characters and an item to one. Check the previews, the sheets, and that each player got a private message only about their own share. Watch the **Treasure & spending** card on a player's sheet.
 - [ ] As a player, press **🛒 Spent** with more coins than you have, to see the friendly "not enough" message.
 
+- [ ] **Moment sounds and your-turn nudge (every player):** run a quick practice fight with a test player. On their turn they should get a soft two-note chime, a gold glowing border for a few seconds, a "Your turn" banner, a short buzz on phones that support it, and (if the tab is in the background) a flashing page title. A hero dropping to 0 HP, getting back up, and the end of a fight each play a short sound with a banner. Each player can switch these off in their 🎶 menu ("Nudge me on my turn", "Sounds for big moments"); Mute silences the sounds but the banners still show.
+
 **Things to know about the new tools**
 - Players can now spend their own coins from the Treasure card without waiting for your approval. Every purchase is written in the ledger you can see. Tell me if you'd rather they go to approval.
 - The "Where was it found?" note on loot is shown to the player who receives it. Don't put secrets in it.

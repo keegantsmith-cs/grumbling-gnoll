@@ -34,6 +34,8 @@ export function AmbienceControl() {
             <label className="audio-row">🔔 Effects
               <input type="range" min={0} max={100} value={Math.round(sfx * 100)} onChange={(e) => audio.set({ sfx: Number(e.target.value) / 100 })} aria-label="Sound effects volume" />
             </label>
+            <label className="row" style={{ gap: 6, marginTop: 6 }}><input type="checkbox" checked={a.settings.turn} onChange={(e) => audio.set({ turn: e.target.checked })} /> Nudge me on my turn</label>
+            <label className="row" style={{ gap: 6, marginTop: 2 }}><input type="checkbox" checked={a.settings.moments} onChange={(e) => audio.set({ moments: e.target.checked })} /> Sounds for big moments</label>
             <label className="row" style={{ gap: 6, marginTop: 6 }}><input type="checkbox" checked={muted} onChange={(e) => audio.set({ muted: e.target.checked })} /> Mute everything</label>
             <p className="muted" style={{ margin: "8px 0 0", fontSize: 12 }}>{a.playing ? `Now playing: ${a.scene ? `${sceneIcon(a.scene)} ${a.scene}` : "music"}.` : "No music right now."}</p>
           </div>
