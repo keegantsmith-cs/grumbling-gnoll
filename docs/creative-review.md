@@ -34,3 +34,24 @@ Fun / Effort / AI money. Effort: small = an hour or two, medium = a session. AI 
 Best value for the least risk before December 15: **#2 stingers, #6 your-turn nudge, #1 end-of-night awards, #4 "Previously on..."**. All are free to run, small, and they share the sound engine we're about to build.
 
 Nothing from this list is being built until you choose.
+
+
+---
+
+## Update after the first builds
+Built since this review: moment sounds (#2), your-turn nudge (#6), end-of-night awards (#1), "Previously on..." (#4) and the Bard's line (#10), plus ambience, handouts, the Tonight page and loot.
+
+### Next ideas, best first (nothing is built until you choose)
+| # | Idea | What people notice | Fun | Effort | AI money |
+|---|------|--------------------|-----|--------|----------|
+| A | **Toasts (🍺 cheers)** (was #3) | Tap a hero or a chat line to raise a mug to them. A little mug floats up and the night's awards card can count "most toasted". Gives quiet players a way to be noticed. | High | Small | None |
+| B | **Suspense roll** (was #8) | You call "Mirabel, roll Perception". Everyone sees a big waiting d20 for her, then the result lands with the usual flair. Great for dread. | Medium-high | Medium | None |
+| C | **Pull up a chair** (was #5) | A soft door chime and "Sam has arrived" as people join, plus a clear "who's here, who's missing" for you before you start. | Medium | Small | None |
+| D | **Tavern notice board** (was #7) | A board of rumours and quests you post (to the party, or as hidden drafts). Players can pin one. Gives them things to chase between sessions. | Medium | Medium | None |
+| E | **Hero legend page** (was #9) | Each character gets a "legend": lifetime natural 20s, biggest hit, times downed, gold earned, toasts. Fed by the stats, loot ledger and awards we already keep. | Medium | Medium | None |
+| F | **Break time** (new) | You press "Round of drinks" and everyone sees a short break banner with a timer and soft music scene switch ("back at 8:45"). Helps a ten-person night run on time. | Medium | Small | None |
+| G | **Quiet-player spotlight** (new) | The Tonight page shows who hasn't rolled or spoken in a while, so you can pull them into the scene. DM-only; players never see it. | Medium-high | Small | None |
+| H | **Scene cards** (new) | A full-width "The Sunken Crypt" title card when you move to a new scene, with your music scene switching at the same moment. | Medium | Small | None |
+
+### My suggested next three
+**A (toasts), F (break time) and G (spotlight)**: all small, free to run, and they make the night feel warmer and easier to run. If you want one bigger thing, pick **B (suspense roll)**.
