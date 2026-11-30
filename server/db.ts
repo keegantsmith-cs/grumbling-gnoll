@@ -473,3 +473,6 @@ CREATE TABLE IF NOT EXISTS recap_seen (
   PRIMARY KEY (user_id, recap_id)
 );
 `);
+
+// The Bard's line: an optional one-sentence AI flourish after big moments. Off until the DM turns it on.
+addColumn("campaigns", "bard_lines", "INTEGER NOT NULL DEFAULT 0");

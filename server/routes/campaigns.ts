@@ -17,6 +17,7 @@ const out = (c: any, isDM: boolean) => ({
   description: c.description,
   rulesVersion: c.rules_version,
   showMonsterResults: c.show_monster_results !== 0,
+  bardLines: !!c.bard_lines,
   dmUserId: c.dm_user_id,
   dmName: c.dm_name,
   activeMapId: c.active_map_id,
@@ -76,6 +77,7 @@ campaignRoutes.patch("/campaigns/:id", (req, res) => {
     }
     notify(id, "characters");
   }
+  if (typeof b.bardLines === "boolean") run("UPDATE campaigns SET bard_lines = ? WHERE id = ?", b.bardLines ? 1 : 0, id);
   if (typeof b.showMonsterResults === "boolean") run("UPDATE campaigns SET show_monster_results = ? WHERE id = ?", b.showMonsterResults ? 1 : 0, id);
   if (typeof b.dmNotes === "string") run("UPDATE campaigns SET dm_notes = ? WHERE id = ?", b.dmNotes.slice(0, 200000), id);
   if (b.discord) {

@@ -10,6 +10,7 @@ import { discordChat, discordCombatEnd, discordTurn } from "./discord.ts";
 import { publicHealth, registerCombat, turnChanged, loadSheet } from "./combat.ts";
 import { recordStat, ensureEncounter, endEncounter } from "./stats.ts";
 import { ambienceState } from "./ambience.ts";
+import { bardMoment } from "./bard.ts";
 import type { MonsterCombat } from "../shared/combat.ts";
 
 let io: Server;
@@ -207,6 +208,12 @@ export function postChat(campaignId: number, userId: number | null, kind: string
   const r = run("INSERT INTO chat (campaign_id, user_id, kind, body, whisper_to) VALUES (?,?,?,?,?)", campaignId, userId, kind, JSON.stringify(body), whisperTo);
   const row = one("SELECT c.*, u.display_name AS name FROM chat c LEFT JOIN users u ON u.id = c.user_id WHERE c.id = ?", r.lastInsertRowid)!;
   const msg = chatOut(row);
+  // A natural 20 that everyone could see, rolled by a player (never the DM's rolls, never secret ones)
+  if (kind === "roll" && userId && whisperTo == null && (body as Record<string, unknown>)?.crit === "success" && userId !== one("SELECT dm_user_id FROM campaigns WHERE id = ?", campaignId)?.dm_user_id) {
+    const label = String((body as Record<string, unknown>).label ?? "");
+    const hero = one("SELECT name FROM characters WHERE campaign_id = ? AND owner_id = ? AND status = 'approved' ORDER BY id LIMIT 1", campaignId, userId)?.name as string | undefined;
+    bardMoment(campaignId, { type: "nat20", hero: hero && label.toLowerCase().startsWith(hero.toLowerCase()) ? hero : one("SELECT display_name FROM users WHERE id = ?", userId)?.display_name ?? "A hero", what: label.replace(/^[^:]*:\s*/, "") });
+  }
   discordChat(campaignId, msg.name, kind, body, whisperTo != null);
   if (!io) return msg;
   eachSocket(campaignId, (s, d) => {

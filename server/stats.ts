@@ -3,6 +3,7 @@
 // no hidden or fogged creatures, no monster HP, and damage to monsters counted as rolled (so resistances aren't given away).
 import { all, one, parseJSON, run, type Row } from "./db.ts";
 import { fogOf, tokenVisible } from "./realtime.ts";
+import { bardMoment, heroesStanding } from "./bard.ts";
 
 export type StatKind = "attack" | "save" | "damage" | "heal" | "temp" | "down" | "kill" | "death" | "deathsave";
 type Side = "pc" | "ally" | "monster";
@@ -52,6 +53,8 @@ export function recordStat(cid: number, ev: StatInput) {
       eid = ensureEncounter(cid);
     }
     const a = ev.actor, t = ev.target;
+    // A player character going down is a big moment (only their name is passed on)
+    if (ev.kind === "down" && t?.character_id) bardMoment(cid, { type: "down", hero: String(t.name) });
     run(
       `INSERT INTO fight_events (fight_id, round, kind, actor_token_id, actor_name, actor_character_id, actor_side, actor_secret,
          target_token_id, target_name, target_character_id, target_side, target_secret, action, amount, raw, outcome, manual)
@@ -75,6 +78,8 @@ export function endEncounter(cid: number): number | null {
   const n = one("SELECT COUNT(*) AS n FROM fight_events WHERE fight_id = ?", open.id)!.n as number;
   if (!n) { run("DELETE FROM fights WHERE id = ?", open.id); return null; } // nothing happened: don't keep an empty fight
   run("UPDATE fights SET ended_at = datetime('now') WHERE id = ?", open.id);
+  const standing = heroesStanding(cid);
+  if (standing.length) bardMoment(cid, { type: "victory", heroes: standing });
   return open.id;
 }
 

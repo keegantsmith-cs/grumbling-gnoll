@@ -25,7 +25,7 @@ import { MomentBanner, useMoments } from "../moments";
 import { History } from "./History";
 
 export interface Campaign {
-  id: number; name: string; description: string; rulesVersion: "2014" | "2024"; showMonsterResults: boolean; dmUserId: number; dmName: string;
+  id: number; name: string; description: string; rulesVersion: "2014" | "2024"; showMonsterResults: boolean; bardLines: boolean; dmUserId: number; dmName: string;
   activeMapId: number | null; dmNotes?: string; isDM: boolean;
   nextSessionAt: string | null; sessionNote: string; sessionWeekly: boolean; hasNotesBackup?: boolean;
   discord?: { webhook: string; dmWebhook: string; options: Record<string, boolean>; invite: string; serverId: string };

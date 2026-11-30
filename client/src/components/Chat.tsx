@@ -95,6 +95,9 @@ function Message({ m, live, isDM, campaignId }: { m: ChatMsg; live: CampaignSock
       </div>
     );
   }
+  if (m.kind === "bard") {
+    return <div className="chat-msg bard"><div className="who">🎻 The Bard</div><div style={{ whiteSpace: "pre-wrap", fontStyle: "italic" }}>{m.body.text}</div></div>;
+  }
   if (m.kind === "share") {
     return (
       <div className={cls}>

@@ -577,3 +577,4 @@ body.your-turn::after { content: ""; position: fixed; inset: 0; z-index: 140; po
 .previously-card .night-sub { text-align: center; font-style: italic; letter-spacing: .12em; text-transform: uppercase; font-size: 13px; }
 .prev-title { text-align: center; font-family: Cinzel, serif; font-size: 18px; margin: 4px 0 10px; }
 .prev-body { max-height: 52vh; overflow: auto; padding-right: 6px; }
+.chat-msg.bard { border-left: 3px solid var(--gold); background: #2a2216; }

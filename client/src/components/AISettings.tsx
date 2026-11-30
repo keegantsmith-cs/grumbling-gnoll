@@ -10,7 +10,7 @@ const PRESETS: Record<string, { label: string; desc: string; pick: Record<string
 
 const KIND_LABEL: Record<string, string> = {
   "character-review": "Character check", "npc-stats": "NPC stats", convert: "PDF conversion", adventure: "Adventure reading", "adventure-synopsis": "Adventure overview",
-  "sheet-scan": "Paper sheet import", "map-design": "AI map", "art-prompt": "Portrait prompt",
+  "sheet-scan": "Paper sheet import", "map-design": "AI map", "art-prompt": "Portrait prompt", bard: "Bard's line",
 };
 
 export function AISettings() {

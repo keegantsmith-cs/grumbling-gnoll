@@ -70,6 +70,8 @@ export function discordChat(campaignId: number, who: string, kind: string, body:
     });
   } else if (kind === "share" && d.opts.shares) {
     void sendWebhook(d.table, { embeds: [{ color: GOLD, title: body.title || `📜 From the DM`, description: body.text }] });
+  } else if (kind === "bard" && d.opts.chat) {
+    void sendWebhook(d.table, { embeds: [{ color: GOLD, description: `🎻 *${String(body.text)}*` }] });
   } else if (kind === "text" && d.opts.chat) {
     void sendWebhook(d.table, { content: `**${who}:** ${body.text}` });
   }

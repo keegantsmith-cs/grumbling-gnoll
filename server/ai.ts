@@ -233,6 +233,34 @@ export async function narrateCombat(campaignId: number, userId: number, facts: s
   }
 }
 
+// ---------- The Bard's line (one short, cheap line about a big moment) ----------
+
+const BARD_SYSTEM = `You are the house bard of a cozy, slightly gruff fantasy tavern, singing ONE line about something that just happened at a D&D table.
+Write one or two short sentences, at most 40 words, warm, a little funny, in a tavern bard's voice. Use only the facts you are given: do not invent names, places, creatures, items or plot. No game numbers or rules terms. No real-world, film, game or franchise references. Do not wrap the line in quotation marks. Reply with only the line.`;
+
+/** The Bard always uses the cheapest model (it is a single sentence). Only public facts are ever passed in. */
+export async function bardLine(campaignId: number, userId: number, facts: string): Promise<string> {
+  const anthropic = getClient();
+  try {
+    checkBudget();
+    const msg = await anthropic.beta.messages.create({
+      model: "claude-haiku-5-5",
+      betas: [] as string[],
+      max_tokens: 160,
+      output_config: { effort: "low" },
+      system: [{ type: "text", text: BARD_SYSTEM }],
+      messages: [{ role: "user", content: facts.slice(0, 600) }],
+    });
+    checkStop(msg);
+    const text = msg.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join(" ").trim().replace(/^["“”']+|["“”']+$/g, "").slice(0, 400);
+    if (!text) throw new AIError("The bard had nothing to say.");
+    logUsage(campaignId, userId, "bard", facts, text, msg);
+    return text;
+  } catch (e) {
+    friendlyError(e);
+  }
+}
+
 // ---------- Character review (imports from other campaigns, or any pending change) ----------
 
 const ReviewSchema = z.object({
