@@ -5,7 +5,13 @@ import type { Campaign } from "../pages/Campaign";
 import { sceneIcon } from "./AmbienceControl";
 
 interface Track { id: number; name: string; kind: "music" | "sfx"; scene: string; url: string; volume: number }
-interface Data { now: { playing: boolean; trackId?: number; scene?: string }; scenes: string[]; tracks: Track[] }
+interface Data { now: { playing: boolean; trackId?: number; scene?: string; mode?: "repeat" | "scene" | "once" }; scenes: string[]; tracks: Track[] }
+
+const MODES = [
+  { key: "repeat", label: "🔁 Repeat the song", hint: "The same song plays over and over" },
+  { key: "scene", label: "🔀 Play the scene's songs", hint: "When a song ends, another song from the same scene starts (like a playlist)" },
+  { key: "once", label: "⏹ Play once", hint: "The song plays to the end, then it goes quiet" },
+] as const;
 
 /** DM: upload your own music and sound effects, then play a scene for everyone at the table. */
 export function AmbienceTab({ campaign }: { campaign: Campaign }) {
@@ -50,6 +56,13 @@ export function AmbienceTab({ campaign }: { campaign: Campaign }) {
           })}
           <button className="danger" disabled={!data.now.playing} onClick={() => act(() => api.post(`${base}/stop`), "Music stopped for everyone.")}>⏹ Stop the music</button>
         </div>
+        <div className="row" role="radiogroup" aria-label="When a song ends" style={{ gap: 6, flexWrap: "wrap", margin: "4px 0 8px" }}>
+          <span className="muted" style={{ fontSize: 13 }}>When a song ends:</span>
+          {MODES.map((m) => (
+            <button key={m.key} type="button" role="radio" aria-checked={(data.now.mode ?? "repeat") === m.key} className={`small${(data.now.mode ?? "repeat") === m.key ? " active" : ""}`} title={m.hint}
+              onClick={() => act(() => api.patch(`${base}/mode`, { mode: m.key }), m.hint)}>{m.label}</button>
+          ))}
+        </div>
         {!music.length && <p className="muted" style={{ margin: 0 }}>No music yet. Upload a song below and give it a scene, like Tavern or Battle.</p>}
       </div>
 
@@ -66,7 +79,7 @@ export function AmbienceTab({ campaign }: { campaign: Campaign }) {
         <b>Add a sound</b>
         <div className="row top" style={{ marginTop: 6, flexWrap: "wrap" }}>
           <label className="grow">Audio file (mp3, ogg, wav, m4a, flac; up to 30 MB)<input ref={fileInput} type="file" accept="audio/*,.mp3,.ogg,.wav,.m4a,.flac" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
-          <label>This is a<select value={kind} onChange={(e) => setKind(e.target.value as "music" | "sfx")}><option value="music">Song (loops)</option><option value="sfx">Sound effect (plays once)</option></select></label>
+          <label>This is a<select value={kind} onChange={(e) => setKind(e.target.value as "music" | "sfx")}><option value="music">Song</option><option value="sfx">Sound effect (plays once)</option></select></label>
           {kind === "music" && <label>Scene<select value={scene} onChange={(e) => setScene(e.target.value)}>{data.scenes.map((s) => <option key={s} value={s}>{sceneIcon(s)} {s}</option>)}</select></label>}
           <label className="grow">Name (optional)<input value={name} onChange={(e) => setName(e.target.value)} placeholder="Shown only to you" maxLength={80} /></label>
         </div>

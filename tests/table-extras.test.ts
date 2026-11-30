@@ -117,6 +117,51 @@ test("ambience: the DM uploads and plays a scene, everyone hears it, nobody but 
   for (const x of [ear, boss, late]) x.s.close();
 });
 
+test("ambience: the DM chooses what happens when a song ends (repeat, the scene's other songs, or once)", async () => {
+  const add = (n: string) => dm.post(`/campaigns/${cid}/ambience/tracks`, (() => { const f = audioFile(`${n}.mp3`); f.append("scene", "battle"); f.append("name", n); return f; })());
+  const a = (await add("Clash")).data.id, b = (await add("Drums")).data.id;
+  assert.equal((await dm.get(`/campaigns/${cid}/ambience`)).data.now.mode, "repeat", "songs repeat unless the DM says otherwise");
+  assert.equal((await sam.patch(`/campaigns/${cid}/ambience/mode`, { mode: "once" })).status, 403, "a player can't change it");
+  assert.equal((await dm.patch(`/campaigns/${cid}/ambience/mode`, { mode: "shuffle-forever" })).status, 400);
+
+  const ear = await sam.listen(cid);
+  assert.equal((await dm.patch(`/campaigns/${cid}/ambience/mode`, { mode: "scene" })).status, 200);
+  assert.equal((await dm.post(`/campaigns/${cid}/ambience/play`, { trackId: a })).status, 200);
+  await new Promise((r) => setTimeout(r, 300));
+  const first = ear.of("ambience").at(-1);
+  assert.equal(first.mode, "scene", "everyone's browser knows not to repeat the song");
+  assert.equal(first.trackId, a);
+
+  // a browser saying "it ended" too early (or about an old song) changes nothing
+  assert.equal((await sam.post(`/campaigns/${cid}/ambience/ended`, { startedAt: first.startedAt, duration: 180 })).data.advanced, false);
+  assert.equal((await sam.post(`/campaigns/${cid}/ambience/ended`, { startedAt: 12345, duration: 1 })).data.advanced, false);
+  assert.equal((await outsider.post(`/campaigns/${cid}/ambience/ended`, { startedAt: first.startedAt, duration: 1 })).status, 404, "people outside the campaign can't");
+
+  // pretend the song started 3 minutes ago: now its end really has come, and the other battle song starts for everyone
+  const { default: Database } = await import("better-sqlite3");
+  const db = new Database(path.join(dataDir, "grumbling-gnoll.db"));
+  const earlier = Date.now() - 180_000;
+  db.prepare("UPDATE campaigns SET ambience = ? WHERE id = ?").run(JSON.stringify({ trackId: a, scene: "battle", startedAt: earlier }), cid);
+  db.close();
+  const r1 = await sam.post(`/campaigns/${cid}/ambience/ended`, { startedAt: earlier, duration: 175 });
+  assert.equal(r1.data.advanced, true);
+  const again = await jo.post(`/campaigns/${cid}/ambience/ended`, { startedAt: earlier, duration: 175 });
+  assert.equal(again.data.advanced, false, "the second browser reporting the same ending doesn't skip another song");
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(ear.of("ambience").at(-1).trackId, b);
+
+  // play once: songs aren't advanced
+  await dm.patch(`/campaigns/${cid}/ambience/mode`, { mode: "once" });
+  await new Promise((r) => setTimeout(r, 300));
+  const once = ear.of("ambience").at(-1);
+  assert.equal(once.mode, "once");
+  assert.equal(once.trackId, b, "changing the setting doesn't restart the song");
+  assert.equal((await sam.post(`/campaigns/${cid}/ambience/ended`, { startedAt: once.startedAt, duration: 0 })).data.advanced, false);
+  await dm.patch(`/campaigns/${cid}/ambience/mode`, { mode: "repeat" });
+  await dm.post(`/campaigns/${cid}/ambience/stop`);
+  ear.s.close();
+});
+
 test("ambience: only audio files are accepted, and other campaigns' people can't touch it", async () => {
   const bad = new FormData(); bad.append("file", new Blob(["<script>alert(1)</script>"], { type: "text/html" }), "evil.html");
   assert.equal((await dm.post(`/campaigns/${cid}/ambience/tracks`, bad)).status, 400);

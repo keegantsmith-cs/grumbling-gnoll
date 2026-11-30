@@ -2,7 +2,8 @@
 // Nothing plays until the person has clicked or tapped the page (browsers insist on that), and every person has their own volume and mute.
 import { useSyncExternalStore } from "react";
 
-export interface AmbienceState { playing: boolean; scene?: string; url?: string; volume?: number; elapsedMs?: number; startedAt?: number; trackId?: number; retune?: boolean }
+export type AmbienceMode = "repeat" | "scene" | "once";
+export interface AmbienceState { playing: boolean; mode?: AmbienceMode; campaignId?: number; scene?: string; url?: string; volume?: number; elapsedMs?: number; startedAt?: number; trackId?: number; retune?: boolean }
 interface Settings { music: number; sfx: number; muted: boolean }
 export interface AudioView { settings: Settings; unlocked: boolean; playing: boolean; scene: string }
 
@@ -15,7 +16,7 @@ const clamp = (n: number) => Math.max(0, Math.min(1, Number(n) || 0));
 let settings = load();
 let unlocked = false;
 let want: AmbienceState = { playing: false };
-let cur: { el: HTMLAudioElement; url: string; startedAt?: number; base: number } | null = null;
+let cur: { el: HTMLAudioElement; url: string; startedAt?: number; base: number; done?: boolean } | null = null;
 let view: AudioView = { settings, unlocked, playing: false, scene: "" };
 const listeners = new Set<() => void>();
 const emit = () => { view = { settings, unlocked, playing: !!want.playing, scene: want.playing ? want.scene ?? "" : "" }; listeners.forEach((l) => l()); };
@@ -43,12 +44,13 @@ function sync() {
   if (!unlocked) return; // wait for the first click on the page
   if (cur && cur.url === want.url && cur.startedAt === want.startedAt) {
     cur.base = want.volume ?? 80;
-    cur.el.volume = target(cur.base); // just a new volume
+    cur.el.loop = (want.mode ?? "repeat") === "repeat"; // the DM may have changed what happens at the end
+    if (!cur.done) cur.el.volume = target(cur.base); // just a new volume
     return;
   }
   stopCurrent();
   const el = new Audio(want.url);
-  el.loop = true;
+  el.loop = (want.mode ?? "repeat") === "repeat";
   el.preload = "auto";
   el.volume = 0;
   const base = want.volume ?? 80;
@@ -56,9 +58,28 @@ function sync() {
   cur = me;
   const offset = (want.elapsedMs ?? 0) / 1000;
   el.addEventListener("loadedmetadata", () => {
-    if (offset > 1 && isFinite(el.duration) && el.duration > 0) { try { el.currentTime = offset % el.duration; } catch { /* starts from the top, which is fine */ } }
+    if (offset > 1 && isFinite(el.duration) && el.duration > 0) {
+      // joining late: a repeating song carries on from the right spot; a song that plays once may already be over
+      if (!el.loop && offset >= el.duration) { finished(me); return; }
+      try { el.currentTime = el.loop ? offset % el.duration : offset; } catch { /* starts from the top, which is fine */ }
+    }
   }, { once: true });
+  el.addEventListener("ended", () => finished(me));
   el.play().then(() => { if (cur === me) fade(el, target(me.base), 900); }).catch(() => { if (cur === me) { cur = null; unlocked = false; emit(); } });
+}
+
+/** The song reached its end (and isn't repeating): go quiet, and in playlist mode ask the server for the next song. */
+function finished(me: NonNullable<typeof cur>) {
+  if (cur !== me || me.done) return;
+  me.done = true;
+  me.el.pause();
+  const st = want;
+  if (st.mode === "scene" && st.campaignId && st.startedAt) {
+    void fetch(`/api/campaigns/${st.campaignId}/ambience/ended`, {
+      method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ startedAt: st.startedAt, duration: isFinite(me.el.duration) ? me.el.duration : 0 }),
+    }).catch(() => {});
+  }
 }
 
 function unlock() {

@@ -449,3 +449,6 @@ CREATE INDEX IF NOT EXISTS idx_loot_log_campaign ON loot_log(campaign_id);
 `);
 addColumn("campaigns", "ambience", "TEXT NOT NULL DEFAULT '{}'"); // what is playing now: {trackId, scene, startedAt}
 addColumn("campaigns", "session_plan", "TEXT NOT NULL DEFAULT ''"); // the DM's plan for tonight (DM only)
+
+// When a song ends: repeat it, play the scene's other songs, or stop
+addColumn("campaigns", "ambience_mode", "TEXT NOT NULL DEFAULT 'repeat'");

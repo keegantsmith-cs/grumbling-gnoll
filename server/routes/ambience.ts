@@ -6,8 +6,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { all, one, run, UPLOAD_DIR } from "../db.ts";
 import { requireUser } from "../auth.ts";
-import { campaignAccess, HttpError, num } from "../helpers.ts";
-import { ambienceState } from "../ambience.ts";
+import { campaignAccess, campaignAccessById, HttpError, num } from "../helpers.ts";
+import { AMBIENCE_MODES, ambienceState, type AmbienceMode } from "../ambience.ts";
 import { emitCampaign } from "../realtime.ts";
 
 export const ambienceRoutes = Router();
@@ -93,16 +93,53 @@ ambienceRoutes.post("/campaigns/:id/ambience/play", (req, res) => {
     t = loadTrack(req, id);
     if (t.kind !== "music") throw new HttpError(400, "That's a sound effect. Use the effects buttons for it.");
   } else {
-    const scene = cleanScene(req.body?.scene);
-    const options = all("SELECT * FROM audio_tracks WHERE campaign_id = ? AND kind = 'music' AND scene = ?", id, scene);
-    if (!options.length) throw new HttpError(404, `No ${scene || "scene"} music yet. Upload a song and give it that scene.`);
-    const playing = ambienceState(id).trackId;
-    const others = options.filter((o) => o.id !== playing);
-    t = (others.length ? others : options)[Math.floor(Math.random() * (others.length || options.length))];
+    t = pickFromScene(id, cleanScene(req.body?.scene));
   }
+  startTrack(id, t);
+  res.json({ ok: true, now: ambienceState(id) });
+});
+
+/** One of a scene's songs, not the one already playing (unless it's the only one). */
+function pickFromScene(id: number, scene: string) {
+  const options = all("SELECT * FROM audio_tracks WHERE campaign_id = ? AND kind = 'music' AND scene = ?", id, scene);
+  if (!options.length) throw new HttpError(404, `No ${scene || "scene"} music yet. Upload a song and give it that scene.`);
+  const playing = ambienceState(id).trackId;
+  const others = options.filter((o) => o.id !== playing);
+  return (others.length ? others : options)[Math.floor(Math.random() * (others.length || options.length))];
+}
+
+function startTrack(id: number, t: any) {
   run("UPDATE campaigns SET ambience = ? WHERE id = ?", JSON.stringify({ trackId: t.id, scene: t.scene, startedAt: Date.now() }), id);
   emitCampaign(id, "ambience", ambienceState(id));
-  res.json({ ok: true, now: ambienceState(id) });
+}
+
+/** What happens when a song ends: repeat it, play the scene's other songs, or play once and go quiet. */
+ambienceRoutes.patch("/campaigns/:id/ambience/mode", (req, res) => {
+  const { id } = campaignAccess(req, true);
+  const mode = req.body?.mode as AmbienceMode;
+  if (!AMBIENCE_MODES.includes(mode)) throw new HttpError(400, "Pick repeat, scene or once");
+  run("UPDATE campaigns SET ambience_mode = ? WHERE id = ?", mode, id);
+  // the song keeps playing; everyone's browser just learns what to do when it ends
+  emitCampaign(id, "ambience", { ...ambienceState(id), retune: true });
+  res.json({ ok: true });
+});
+
+/**
+ * A browser at the table says the song has finished. In "play the scene's songs" mode the next one starts for everyone.
+ * Several browsers will report the same ending, so only the first report for the song that is actually playing counts,
+ * and only once enough time has really passed (nobody can skip songs by sending this early).
+ */
+ambienceRoutes.post("/campaigns/:id/ambience/ended", (req, res) => {
+  const id = num(req.params.id);
+  campaignAccessById(id, req.user!.id);
+  const now = ambienceState(id);
+  const startedAt = Number(req.body?.startedAt);
+  const duration = Math.max(0, Math.min(3 * 3600, Number(req.body?.duration) || 0));
+  if (!now.playing || now.mode !== "scene" || now.startedAt !== startedAt || Date.now() - startedAt < Math.max(5, duration - 3) * 1000) return res.json({ ok: true, advanced: false });
+  const scene = String(now.scene ?? "");
+  if (!scene) return res.json({ ok: true, advanced: false });
+  startTrack(id, pickFromScene(id, scene));
+  res.json({ ok: true, advanced: true });
 });
 
 ambienceRoutes.post("/campaigns/:id/ambience/stop", (req, res) => {
