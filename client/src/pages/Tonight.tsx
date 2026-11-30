@@ -8,6 +8,7 @@ import { sceneIcon } from "../components/AmbienceControl";
 import { EndTheNight } from "../components/LastOrders";
 import { Spotlight } from "../components/Spotlight";
 import { BreakControl } from "../components/Break";
+import { SceneCards } from "../components/SceneCard";
 import { CallRollButton } from "../components/Suspense";
 
 interface Dash {
@@ -63,6 +64,7 @@ export function Tonight({ campaign, changed, live }: { campaign: Campaign; chang
         <BreakControl campaignId={campaign.id} live={live} />
         <EndTheNight campaignId={campaign.id} />
       </div>
+      <div style={{ marginBottom: 12 }}><SceneCards campaign={campaign} /></div>
 
       <div className="tonight-grid">
         <div className="card tonight-wide">

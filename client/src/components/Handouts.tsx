@@ -4,6 +4,7 @@ import { useLoad, useStatus } from "../hooks";
 import type { Campaign } from "../pages/Campaign";
 import type { CampaignSocket, HandoutShown } from "../socket";
 import { Markdown } from "./Markdown";
+import { SceneCards } from "./SceneCard";
 
 /** The full-screen reveal everyone gets when the DM shows a handout. Esc, a click outside, or the button closes it. */
 export function HandoutOverlay({ live, isDM }: { live: CampaignSocket; isDM: boolean }) {
@@ -86,6 +87,8 @@ export function HandoutsTab({ campaign }: { campaign: Campaign }) {
     <div className="page">
       <h2>📜 Handouts & reveals</h2>
       <p className="muted" style={{ marginTop: 0 }}>Show a picture or a letter full-screen to everyone (or just chosen players) at the same moment. Whoever sees it also gets a copy in their character's 📖 journal. Handouts you haven't shown stay hidden from players.</p>
+
+      <SceneCards campaign={campaign} />
 
       <div className="card">
         <b>New handout</b>

@@ -622,3 +622,13 @@ button.big { font-size: 18px; padding: 10px 22px; min-height: 44px; }
 .toast-picker { position: relative; display: inline-block; }
 .toast-menu { position: absolute; bottom: 100%; right: 0; margin-bottom: 6px; z-index: 60; display: flex; flex-direction: column; gap: 4px; min-width: 150px; max-height: 260px; overflow: auto; }
 @media (max-width: 700px) { .mug-layer { bottom: auto; top: 96px; } }
+
+/* ----- scene cards ----- */
+.scene-card { position: fixed; inset: 0; z-index: 130; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; text-align: center; cursor: pointer; background: radial-gradient(ellipse at center, #000c 0%, #000f 85%); animation: scene-in 6.5s ease-in-out forwards; }
+.scene-title { font-family: Cinzel, serif; font-size: clamp(30px, 7vw, 72px); letter-spacing: .08em; color: var(--gold); text-shadow: 0 0 30px #c79a3b88, 0 4px 20px #000; animation: scene-rise 1.6s ease-out both; }
+.scene-sub { font-family: Georgia, serif; font-style: italic; font-size: clamp(16px, 3vw, 26px); color: var(--text); animation: scene-rise 1.6s ease-out .9s both; }
+.scene-rule { width: min(420px, 70vw); height: 2px; background: linear-gradient(90deg, transparent, var(--gold), transparent); animation: scene-rule 1.6s ease-out both; }
+@keyframes scene-in { 0% { opacity: 0; } 12% { opacity: 1; } 86% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes scene-rise { from { opacity: 0; transform: translateY(14px); letter-spacing: .2em; } to { opacity: 1; transform: none; } }
+@keyframes scene-rule { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { .scene-card { animation: scene-fade 6.5s linear forwards; } .scene-title, .scene-sub, .scene-rule { animation: none; } @keyframes scene-fade { 0%, 90% { opacity: 1; } 100% { opacity: 0; } } }

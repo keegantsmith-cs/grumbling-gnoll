@@ -24,6 +24,7 @@ import { PreviouslyOn } from "../components/PreviouslyOn";
 import { SuspenseOverlay } from "../components/Suspense";
 import { BreakBanner } from "../components/Break";
 import { MugLayer } from "../components/Toasts";
+import { SceneCardOverlay } from "../components/SceneCard";
 import { MomentBanner, useMoments } from "../moments";
 import { History } from "./History";
 
@@ -99,6 +100,7 @@ export function CampaignPage({ id, tab, sub }: { id: number; tab: string; sub?: 
           {live.connected ? `🟢 ${live.presence.length} online` : "🔴 reconnecting..."}
         </span>
       </div>
+      <SceneCardOverlay live={live} />
       <MugLayer live={live} me={status.user?.id ?? 0} />
       <BreakBanner live={live} />
       {tab !== "help" && <HelpBanner campaign={campaign} />}

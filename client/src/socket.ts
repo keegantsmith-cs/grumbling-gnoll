@@ -25,6 +25,7 @@ export interface NightShown { awards: { key: string; icon: string; title: string
 export interface SuspenseShown { id: string; hero: string; label: string; ownerUserId: number; mode: "normal" | "adv" | "dis"; status: "waiting" | "rolled"; total?: number; natural?: number; crit?: "success" | "fail" }
 export interface BreakShown { until: number; startedAt: number; message: string; serverNow: number; offset: number }
 export interface Mug { id: number; fromId: number; fromName: string; toId: number; toName: string }
+export interface SceneShown { id: string; title: string; subtitle: string }
 export interface Ping { x: number; y: number; name: string; at: number }
 
 /** One live connection per open campaign. Keeps map, chat, initiative and who's online up to date. */
@@ -37,6 +38,7 @@ export function useCampaignSocket(campaignId: number, onToast: (m: string) => vo
   const [pings, setPings] = useState<Ping[]>([]);
   const [connected, setConnected] = useState(false);
   const [handout, setHandout] = useState<HandoutShown | null>(null);
+  const [sceneCard, setSceneCard] = useState<SceneShown | null>(null);
   const [mugs, setMugs] = useState<Mug[]>([]);
   const [night, setNight] = useState<NightShown | null>(null);
   const [suspense, setSuspense] = useState<SuspenseShown | null>(null);
@@ -68,6 +70,7 @@ export function useCampaignSocket(campaignId: number, onToast: (m: string) => vo
     s.on("sfx", (x: { url: string; volume: number }) => audio.playSfx(x.url, x.volume));
     s.on("suspense", (x: SuspenseShown | null) => setSuspense(x));
     s.on("break", (b: Omit<BreakShown, "offset"> | null) => setBreak(b ? { ...b, offset: b.serverNow - Date.now() } : null));
+    s.on("scene", (c: SceneShown) => { setSceneCard(c); audio.moment("gong"); });
     s.on("mug", (m: Mug) => {
       setMugs((x) => [...x.slice(-3), m]);
       audio.moment("clink");
@@ -85,7 +88,7 @@ export function useCampaignSocket(campaignId: number, onToast: (m: string) => vo
     return () => { s.disconnect(); audio.stop(); };
   }, [campaignId]);
 
-  return { socket, map, chat, initiative, presence, pings, connected, changed, handout, closeHandout: () => setHandout(null), mugs, night, closeNight: () => setNight(null), suspense, breakState, clearBreak: () => setBreak(null) };
+  return { socket, map, chat, initiative, presence, pings, connected, changed, handout, closeHandout: () => setHandout(null), mugs, sceneCard, closeSceneCard: () => setSceneCard(null), night, closeNight: () => setNight(null), suspense, breakState, clearBreak: () => setBreak(null) };
 }
 
 export type CampaignSocket = ReturnType<typeof useCampaignSocket>;

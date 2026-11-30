@@ -492,3 +492,17 @@ CREATE TABLE IF NOT EXISTS toasts (
 );
 CREATE INDEX IF NOT EXISTS idx_toasts ON toasts(campaign_id, created_at);
 `);
+
+// Scene cards: a title card the DM shows when the story moves to a new place or time (optionally switching the music)
+db.exec(`
+CREATE TABLE IF NOT EXISTS scene_cards (
+  id INTEGER PRIMARY KEY,
+  campaign_id INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  subtitle TEXT NOT NULL DEFAULT '',
+  music TEXT NOT NULL DEFAULT 'keep', -- keep | stop | a scene name such as tavern or dungeon
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  last_shown_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_scene_cards ON scene_cards(campaign_id);
+`);

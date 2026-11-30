@@ -1,12 +1,13 @@
 // Suspense rolls and break time: moments the DM calls and everyone at the table sees at the same time.
 import { Router } from "express";
-import { one, parseJSON, run } from "../db.ts";
+import { all, one, parseJSON, run } from "../db.ts";
 import { requireUser } from "../auth.ts";
 import { campaignAccess, HttpError, num } from "../helpers.ts";
 import { emitCampaign, postChat } from "../realtime.ts";
 import { rollDice, describeRoll, diceList } from "../../shared/dice.ts";
 import { ABILITIES, ABILITY_NAMES, SKILLS, derive, normalizeCharacter, type Ability, type RulesVersion } from "../../shared/character.ts";
 import { breakState, suspenseState, type SuspensePublic } from "../scene.ts";
+import { ambienceState } from "../ambience.ts";
 import { playSceneNow } from "./ambience.ts";
 
 export const sceneRoutes = Router();
@@ -123,3 +124,57 @@ sceneRoutes.delete("/campaigns/:id/break", (req, res) => {
   res.json({ ok: true });
 });
 
+
+// ---------------- scene cards ----------------
+
+const cleanMusic = (m: unknown) => { const s = String(m ?? "keep").trim().toLowerCase().replace(/[^a-z0-9 '-]/g, "").slice(0, 30); return s || "keep"; };
+
+/** Put the card on everyone's screen, switch the music if asked, and note it in chat. Returns whether new music started. */
+function showCard(campaignId: number, title: string, subtitle: string, music: string): { music: boolean | null } {
+  let started: boolean | null = null;
+  if (music === "stop") { run("UPDATE campaigns SET ambience = '{}' WHERE id = ?", campaignId); emitCampaign(campaignId, "ambience", ambienceState(campaignId)); started = false; }
+  else if (music !== "keep") started = playSceneNow(campaignId, music);
+  emitCampaign(campaignId, "scene", { id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, title, subtitle });
+  postChat(campaignId, null, "text", { text: `🎬 ${title}${subtitle ? `\n${subtitle}` : ""}` });
+  return { music: started };
+}
+
+const cardOut = (c: any) => ({ id: c.id, title: c.title, subtitle: c.subtitle, music: c.music, lastShownAt: c.last_shown_at });
+
+/** The DM's prepared scene cards. Players never get this list, only a card at the moment it is shown. */
+sceneRoutes.get("/campaigns/:id/scene-cards", (req, res) => {
+  const { id } = campaignAccess(req, true);
+  res.json(all("SELECT * FROM scene_cards WHERE campaign_id = ? ORDER BY id DESC LIMIT 100", id).map(cardOut));
+});
+
+sceneRoutes.post("/campaigns/:id/scene-cards", (req, res) => {
+  const { id } = campaignAccess(req, true);
+  const title = String(req.body?.title ?? "").trim().slice(0, 80);
+  if (!title) throw new HttpError(400, "Give the scene a title");
+  if ((one("SELECT COUNT(*) AS n FROM scene_cards WHERE campaign_id = ?", id)!.n as number) >= 100) throw new HttpError(400, "That's a lot of scene cards. Delete some old ones first.");
+  const r = run("INSERT INTO scene_cards (campaign_id, title, subtitle, music) VALUES (?,?,?,?)", id, title, String(req.body?.subtitle ?? "").trim().slice(0, 160), cleanMusic(req.body?.music));
+  res.json({ id: Number(r.lastInsertRowid) });
+});
+
+sceneRoutes.delete("/campaigns/:id/scene-cards/:sid", (req, res) => {
+  const { id } = campaignAccess(req, true);
+  run("DELETE FROM scene_cards WHERE id = ? AND campaign_id = ?", num(req.params.sid), id);
+  res.json({ ok: true });
+});
+
+sceneRoutes.post("/campaigns/:id/scene-cards/:sid/show", (req, res) => {
+  const { id } = campaignAccess(req, true);
+  const c = one("SELECT * FROM scene_cards WHERE id = ? AND campaign_id = ?", num(req.params.sid), id);
+  if (!c) throw new HttpError(404, "Scene card not found");
+  const out = showCard(id, c.title, c.subtitle, c.music);
+  run("UPDATE scene_cards SET last_shown_at = datetime('now') WHERE id = ?", c.id);
+  res.json(out);
+});
+
+/** Show a card right now without saving it. */
+sceneRoutes.post("/campaigns/:id/scene-cards/show", (req, res) => {
+  const { id } = campaignAccess(req, true);
+  const title = String(req.body?.title ?? "").trim().slice(0, 80);
+  if (!title) throw new HttpError(400, "Give the scene a title");
+  res.json(showCard(id, title, String(req.body?.subtitle ?? "").trim().slice(0, 160), cleanMusic(req.body?.music)));
+});
