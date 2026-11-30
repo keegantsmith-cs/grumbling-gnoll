@@ -154,3 +154,27 @@ test("the download has the same privacy as the page, and outsiders get nothing",
   assert.equal((await outsider.get(`/campaigns/${campaignId}/history`)).status, 404);
   assert.equal((await outsider.get(`/campaigns/${campaignId}/history/${night}`)).status, 404);
 });
+
+test("the DM can delete a session (chat always; fights and recap if ticked); treasure and journals are kept; players can't delete", async () => {
+  const before = (await dm.get(`/campaigns/${campaignId}/history`)).data;
+  const night = before[1].id;
+  assert.equal((await sam.delete(`/campaigns/${campaignId}/history/${night}`)).status, 403, "a player can't delete a session");
+  // keep the recap, delete the fights
+  const r = await dm.delete(`/campaigns/${campaignId}/history/${night}?fights=1&recap=0`);
+  assert.equal(r.status, 200);
+  assert.equal(r.data.messages, 6);
+  assert.equal(r.data.fights, 2);
+  assert.equal(r.data.recaps, 0);
+  const after = (await dm.get(`/campaigns/${campaignId}/history`)).data;
+  assert.equal(after.length, before.length - 1, "the evening is gone from the list");
+  assert.equal(has(after, "Into the Lich King"), false);
+  assert.equal((await dm.get(`/campaigns/${campaignId}/history/${night}`)).status, 404);
+  const d = await db();
+  assert.equal((d.prepare("SELECT COUNT(*) AS n FROM chat WHERE body LIKE '%Lich King%'").get() as any).n, 0, "its chat is deleted");
+  assert.equal((d.prepare("SELECT COUNT(*) AS n FROM fights WHERE campaign_id = ?").get(campaignId) as any).n, 0, "its fights are deleted");
+  assert.equal((d.prepare("SELECT COUNT(*) AS n FROM session_recaps WHERE campaign_id = ?").get(campaignId) as any).n, 1, "the recap was kept, as asked");
+  assert.equal((d.prepare("SELECT COUNT(*) AS n FROM loot_log WHERE campaign_id = ?").get(campaignId) as any).n, 2, "treasure is kept");
+  assert.ok((d.prepare("SELECT COUNT(*) AS n FROM character_journal").get() as any).n >= 4, "journal entries are kept");
+  assert.ok((d.prepare("SELECT COUNT(*) AS n FROM chat WHERE body LIKE '%Phandalin%'").get() as any).n === 1, "other evenings are untouched");
+  d.close();
+});

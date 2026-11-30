@@ -2,10 +2,10 @@
 // Nothing new is stored: an evening is worked out from the chat's timestamps (a gap of 4 hours or more starts a new session),
 // and every piece is filtered for whoever is looking, exactly as it was at the table.
 import { Router } from "express";
-import { all, one, parseJSON, type Row } from "../db.ts";
+import { all, one, parseJSON, run, type Row } from "../db.ts";
 import { requireUser } from "../auth.ts";
 import { campaignAccess, HttpError, num } from "../helpers.ts";
-import { canSee, chatOut } from "../realtime.ts";
+import { canSee, chatHistoryFor, chatOut, eachSocket, notify } from "../realtime.ts";
 import { summarize, summaryText } from "../stats.ts";
 import { visibleTo, type Viewer } from "../journal.ts";
 
@@ -145,4 +145,25 @@ historyRoutes.get("/campaigns/:id/history/:sid/export", (req, res) => {
   }));
   res.setHeader("Content-Disposition", `attachment; filename="session-${s.start.slice(0, 10)}.txt"`);
   res.type("text/plain").send(out.join("\n"));
+});
+
+/**
+ * The DM deletes an evening: its chat and rolls always, and (if ticked) its fights and recap.
+ * Treasure and journal entries are kept: they live on the character sheets, and removing them would change players' gold and keepsakes.
+ */
+historyRoutes.delete("/campaigns/:id/history/:sid", (req, res) => {
+  const { id } = campaignAccess(req, true);
+  const s = findSession(id, num(req.params.sid), req.user!.id, true);
+  const withFights = req.query.fights !== "0", withRecap = req.query.recap !== "0";
+  const [from, to] = inRange(s);
+  let fights = 0, recaps = 0;
+  if (withFights) fights = run(`DELETE FROM fights WHERE campaign_id = ? AND started_at BETWEEN datetime(?, '-5 minutes') AND datetime(?, '+5 minutes')`, id, from, to).changes;
+  if (withRecap) recaps = run("DELETE FROM session_recaps WHERE campaign_id = ? AND last_chat_id BETWEEN ? AND ?", id, s.firstId, s.lastId).changes;
+  const messages = run("DELETE FROM chat WHERE campaign_id = ? AND id BETWEEN ? AND ?", id, s.firstId, s.lastId).changes;
+  // everyone at the table gets a fresh chat panel, so the deleted lines disappear from their screens too
+  eachSocket(id, (sock, d) => sock.emit("chatHistory", chatHistoryFor(id, d.user.id, !!d.isDM)));
+  notify(id, "history");
+  if (fights) notify(id, "fights");
+  if (recaps) notify(id, "recaps");
+  res.json({ ok: true, messages, fights, recaps });
 });

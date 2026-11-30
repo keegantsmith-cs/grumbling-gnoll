@@ -138,6 +138,14 @@ export function chatOut(c: Row) {
   return { id: c.id, userId: c.user_id, name: c.name ?? "System", kind: c.kind, body: parseJSON(c.body, {}), whisperTo: c.whisper_to, createdAt: c.created_at };
 }
 
+/** The latest chat lines this person may see (what the chat panel shows when you open the table). */
+export function chatHistoryFor(campaignId: number, userId: number, isDM: boolean) {
+  return all(
+    "SELECT c.*, u.display_name AS name FROM chat c LEFT JOIN users u ON u.id = c.user_id WHERE c.campaign_id = ? ORDER BY c.id DESC LIMIT 150",
+    campaignId,
+  ).reverse().map(chatOut).filter((m) => canSee(m, userId, isDM));
+}
+
 export function canSee(msg: { userId: number | null; whisperTo: number | null }, userId: number, isDM: boolean) {
   if (msg.whisperTo == null) return true;
   return isDM || msg.userId === userId || msg.whisperTo === userId;
@@ -316,14 +324,7 @@ export function initRealtime(server: HttpServer) {
       const c = one("SELECT active_map_id, initiative FROM campaigns WHERE id = ?", d.campaignId)!;
       socket.emit("map", mapPayload(c.active_map_id, d.isDM, d.user.id));
       socket.emit("initiative", initiativeFor(parseJSON(c.initiative, { round: 1, turn: 0, entries: [] }), d.isDM, d.campaignId));
-      const history = all(
-        "SELECT c.*, u.display_name AS name FROM chat c LEFT JOIN users u ON u.id = c.user_id WHERE c.campaign_id = ? ORDER BY c.id DESC LIMIT 150",
-        d.campaignId,
-      )
-        .reverse()
-        .map(chatOut)
-        .filter((m) => canSee(m, d.user.id, !!d.isDM));
-      socket.emit("chatHistory", history);
+      socket.emit("chatHistory", chatHistoryFor(d.campaignId, d.user.id, !!d.isDM));
       socket.emit("ambience", ambienceState(d.campaignId));
       socket.emit("presence", presence(d.campaignId));
       socket.to(room(d.campaignId)).emit("presence", presence(d.campaignId));

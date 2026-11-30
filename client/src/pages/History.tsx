@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { go, useLoad } from "../hooks";
+import { go, useLoad, useStatus } from "../hooks";
+import { api } from "../api";
 import type { Campaign } from "./Campaign";
 import { Markdown } from "../components/Markdown";
 
@@ -14,7 +15,7 @@ const KIND_ICON: Record<string, string> = { note: "📝", conversation: "💬", 
 
 export function History({ campaign, openId, changed }: { campaign: Campaign; openId?: string; changed: { what: string; at: number } }) {
   const list = useLoad<SessionRow[]>(`/campaigns/${campaign.id}/history`, [campaign.id]);
-  useEffect(() => { if (changed.what === "recaps" || changed.what === "fights") list.reload(); }, [changed.at]);
+  useEffect(() => { if (changed.what === "recaps" || changed.what === "fights" || changed.what === "history") list.reload(); }, [changed.at]);
   if (openId) return <SessionView campaign={campaign} sid={Number(openId)} back={() => go(`c/${campaign.id}/history`)} />;
   if (!list.data) return <div className="page muted">Loading…</div>;
   return (
@@ -45,6 +46,7 @@ export function History({ campaign, openId, changed }: { campaign: Campaign; ope
 function SessionView({ campaign, sid, back }: { campaign: Campaign; sid: number; back: () => void }) {
   const { data, error } = useLoad<any>(`/campaigns/${campaign.id}/history/${sid}`, [sid]);
   const [showAll, setShowAll] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   if (error) return <div className="page"><button className="small" onClick={back}>← All sessions</button><p className="error">{error}</p></div>;
   if (!data) return <div className="page muted">Loading…</div>;
   const h = data.highlights;
@@ -55,7 +57,9 @@ function SessionView({ campaign, sid, back }: { campaign: Campaign; sid: number;
         <button className="small" onClick={back}>← All sessions</button>
         <span className="grow" />
         <a className="btn small" href={`/api/campaigns/${campaign.id}/history/${sid}/export`}>⬇ Download this evening</a>
+        {campaign.isDM && !deleting && <button className="small danger" onClick={() => setDeleting(true)}>🗑 Delete this session</button>}
       </div>
+      {deleting && <DeleteSession campaign={campaign} sid={sid} fights={data.fights.length} hasRecap={!!data.recap} messages={data.chat.length} cancel={() => setDeleting(false)} done={back} />}
       <h1 style={{ marginBottom: 4 }}>{data.recap?.title ?? day(data.start)}</h1>
       <p className="muted" style={{ marginTop: 0 }}>{data.recap ? `${day(data.start)} · ` : ""}{time(data.start)}–{time(data.end)}{h.players.length ? ` · at the table: ${h.players.join(", ")}` : ""}</p>
 
@@ -132,6 +136,36 @@ function SessionView({ campaign, sid, back }: { campaign: Campaign; sid: number;
             </div>
           ))}
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** The DM's "are you sure?" box: chat and rolls always go; fights and the recap only if ticked. Treasure and journals stay. */
+function DeleteSession({ campaign, sid, fights, hasRecap, messages, cancel, done }: { campaign: Campaign; sid: number; fights: number; hasRecap: boolean; messages: number; cancel: () => void; done: () => void }) {
+  const { toast } = useStatus();
+  const [withFights, setWithFights] = useState(true);
+  const [withRecap, setWithRecap] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    if (!confirm("Delete this session for everyone? This can't be undone (except from a backup).")) return;
+    setBusy(true);
+    try {
+      const r = await api.del<{ messages: number; fights: number; recaps: number }>(`/campaigns/${campaign.id}/history/${sid}?fights=${withFights ? 1 : 0}&recap=${withRecap ? 1 : 0}`);
+      toast(`Session deleted: ${r.messages} message${r.messages === 1 ? "" : "s"}${r.fights ? `, ${r.fights} fight${r.fights === 1 ? "" : "s"}` : ""}${r.recaps ? ", the recap" : ""}.`);
+      done();
+    } catch (e) { toast((e as Error).message); setBusy(false); }
+  };
+  return (
+    <div className="card" style={{ border: "1px solid var(--red)", marginTop: 10 }}>
+      <b>Delete this session?</b>
+      <p className="muted" style={{ margin: "4px 0 8px", fontSize: 13 }}>Its {messages} chat messages and rolls are removed for everyone, including from the chat panel.</p>
+      {fights > 0 && <label className="inline"><input type="checkbox" checked={withFights} onChange={(e) => setWithFights(e.target.checked)} /> Also delete its {fights === 1 ? "fight and its stats" : `${fights} fights and their stats`}</label>}
+      {hasRecap && <label className="inline"><input type="checkbox" checked={withRecap} onChange={(e) => setWithRecap(e.target.checked)} /> Also delete its recap</label>}
+      <p className="muted" style={{ margin: "8px 0", fontSize: 12 }}>Treasure handed out and journal entries are kept: they're on the character sheets, and deleting them would change players' gold and keepsakes. Tip: download the evening first if you might want it later.</p>
+      <div className="row">
+        <button className="danger" disabled={busy} onClick={go}>{busy ? "Deleting…" : "🗑 Delete the session"}</button>
+        <button onClick={cancel}>Cancel</button>
       </div>
     </div>
   );
