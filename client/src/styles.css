@@ -484,3 +484,44 @@ table.list.stats-table td:not(:first-child), table.list.stats-table th:not(:firs
 .journal-vis legend { padding: 0 4px; color: var(--muted); font-size: 13px; }
 .journal-save { font-size: 12px; text-decoration: none; opacity: 0.55; margin-left: 4px; padding: 0 2px; }
 .journal-save:hover, .journal-save:focus { opacity: 1; }
+
+/* ----- ambience, handouts, tonight, loot ----- */
+.tabs > .audio-slot { display: contents; }
+.audio-wrap { position: relative; display: inline-flex; align-items: center; align-self: center; margin-left: 8px; }
+.audio-btn { padding: 4px 10px !important; border: 1px solid var(--line) !important; border-radius: 14px !important; font-size: 13px; white-space: nowrap; min-height: 32px; }
+.audio-btn.on { border-color: var(--gold) !important; color: var(--gold) !important; }
+.audio-label { text-transform: capitalize; }
+.audio-hint { pointer-events: none; position: absolute; top: 100%; right: 0; margin-top: 6px; background: var(--panel-2); border: 1px solid var(--gold); border-radius: 8px; padding: 4px 10px; font-size: 12px; white-space: nowrap; z-index: 60; color: var(--gold); box-shadow: 0 4px 14px #0008; }
+.audio-pop { position: absolute; top: 100%; right: 0; margin-top: 6px; width: 260px; z-index: 70; box-shadow: 0 8px 24px #000a; }
+.audio-row { display: grid; grid-template-columns: 82px 1fr; align-items: center; gap: 6px; margin: 4px 0; }
+.audio-row input[type="range"] { width: 100%; padding: 0; }
+.handout-backdrop { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; padding: 16px; background: radial-gradient(ellipse at center, #000b 0%, #000e 100%); animation: handout-fade .35s ease-out; }
+.handout-card { max-width: min(760px, 100%); max-height: 100%; overflow: auto; background: linear-gradient(#2d251d, #231d17); border: 2px solid var(--gold); border-radius: 12px; padding: 18px 22px; box-shadow: 0 0 40px #c79a3b55, 0 12px 40px #000; animation: handout-rise .45s cubic-bezier(.2,.9,.3,1.2); }
+.handout-card.letter { background: #e9dcc0; color: #2a2016; border-color: #8a6a2f; }
+.handout-card.letter .muted { color: #5b4a30; }
+.handout-title { font-family: Cinzel, serif; font-size: 22px; color: var(--gold); margin-bottom: 10px; }
+.handout-card.letter .handout-title { color: #5a3a12; }
+.handout-img { display: block; max-width: 100%; max-height: 68vh; margin: 0 auto 10px; border-radius: 6px; border: 1px solid var(--line); }
+.handout-body { font-size: 17px; line-height: 1.55; font-family: Georgia, serif; }
+.handout-foot { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-top: 14px; flex-wrap: wrap; }
+@keyframes handout-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes handout-rise { from { opacity: 0; transform: translateY(20px) scale(.94); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .handout-backdrop, .handout-card { animation: none; } }
+.tonight-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; align-items: start; }
+.tonight-grid .card { margin-bottom: 0; }
+.tonight-wide { grid-column: 1 / -1; }
+.party-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+.party-line .party-name { font-weight: 700; min-width: 110px; text-align: left; }
+.party-line .party-player { min-width: 70px; font-size: 12px; }
+.dash-item { padding: 5px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.npc-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.loot-table { width: 100%; border-collapse: collapse; }
+.loot-table th, .loot-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.loot-table th { color: var(--muted); font-weight: 600; font-size: 13px; }
+@media (max-width: 700px) {
+  .tabs > .audio-slot { display: block; order: -1; align-self: center; flex: none; }
+  .audio-wrap { margin-left: 0; }
+  .audio-label { display: none; }
+  .audio-pop { position: fixed; top: 52px; right: 8px; left: 8px; width: auto; }
+  .audio-hint { position: fixed; top: 52px; right: 8px; left: auto; white-space: normal; max-width: 70vw; }
+}

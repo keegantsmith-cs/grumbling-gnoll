@@ -9,6 +9,7 @@ import { derive, normalizeCharacter } from "../shared/character.ts";
 import { discordChat, discordCombatEnd, discordTurn } from "./discord.ts";
 import { publicHealth, registerCombat, turnChanged, loadSheet } from "./combat.ts";
 import { recordStat, ensureEncounter, endEncounter } from "./stats.ts";
+import { ambienceState } from "./ambience.ts";
 import type { MonsterCombat } from "../shared/combat.ts";
 
 let io: Server;
@@ -218,6 +219,19 @@ export function dropFromCampaign(campaignId: number, userId: number) {
   io.to(room(campaignId)).emit("presence", presence(campaignId));
 }
 
+/** Send one event to everyone in a campaign (the same thing for all). */
+export function emitCampaign(campaignId: number, event: string, payload?: unknown) {
+  if (io) io.to(room(campaignId)).emit(event, payload);
+}
+
+/** Send one event only to chosen people (plus the DM, who always sees what was shown). Others never receive it. */
+export function emitToUsers(campaignId: number, userIds: number[] | "all", event: string, payload: unknown) {
+  if (!io) return;
+  eachSocket(campaignId, (s, d) => {
+    if (d.isDM || userIds === "all" || userIds.includes(d.user.id)) s.emit(event, payload);
+  });
+}
+
 /** Tell everyone in the campaign to reload a list (characters, approvals, compendium...). */
 export function notify(campaignId: number, what: string) {
   if (io) io.to(room(campaignId)).emit("changed", what);
@@ -310,6 +324,7 @@ export function initRealtime(server: HttpServer) {
         .map(chatOut)
         .filter((m) => canSee(m, d.user.id, !!d.isDM));
       socket.emit("chatHistory", history);
+      socket.emit("ambience", ambienceState(d.campaignId));
       socket.emit("presence", presence(d.campaignId));
       socket.to(room(d.campaignId)).emit("presence", presence(d.campaignId));
     });

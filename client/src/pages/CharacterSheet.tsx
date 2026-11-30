@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { CharacterJournal } from "../components/Journal";
+import { TreasureCard } from "../components/Loot";
 import { api, downloadFile } from "../api";
 import { go, useLoad, useStatus } from "../hooks";
 import {
@@ -14,7 +15,7 @@ import { LookupCampaign, SrdInfo, SrdInput, spellSummary, type SrdEntry } from "
 
 type Roll = (expr: string, label: string) => void;
 
-export function CharacterPage({ id, roll, onDone }: { id: number; roll?: Roll; onDone?: () => void }) {
+export function CharacterPage({ id, roll, onDone, changed }: { id: number; roll?: Roll; onDone?: () => void; changed?: { what: string; at: number } }) {
   const { status, toast } = useStatus();
   const { data: c, error, reload } = useLoad<any>(`/characters/${id}`);
   const campaigns = useLoad<any[]>("/campaigns");
@@ -25,6 +26,8 @@ export function CharacterPage({ id, roll, onDone }: { id: number; roll?: Roll; o
   const campaignInfo = useLoad<any>(c?.isDM && c.campaignId ? `/campaigns/${c.campaignId}` : null, [c?.isDM, c?.campaignId]);
   const allUsers = useLoad<any[]>(c?.isDM && c.campaignId ? "/users" : null, [c?.isDM, c?.campaignId]);
 
+  // Treasure handed out while this sheet is open shows up straight away, unless you're in the middle of editing it
+  useEffect(() => { if (changed?.what === "loot" && !dirty) reload(); }, [changed?.at]);
   useEffect(() => {
     if (c) {
       // If there's a pending submission, keep editing that version.
@@ -86,6 +89,7 @@ export function CharacterPage({ id, roll, onDone }: { id: number; roll?: Roll; o
       {msg && <div className="notice">{msg}</div>}
       {c.isDM && c.campaignId && <DmSecretNotes id={id} initial={c.dmNoteItems ?? []} name={d.name} />}
       {(c.ownerId === status.user?.id || c.isDM) && <Suggestions id={id} name={d.name} isDM={c.isDM} isOwner={c.ownerId === status.user?.id} />}
+      {c.campaignId && c.status === "approved" && (c.ownerId === status.user?.id || c.isDM) && <TreasureCard id={id} name={d.name} changed={changed} />}
       {c.campaignId && <CharacterJournal id={id} name={d.name} isOwner={c.ownerId === status.user?.id} />}
 
       <fieldset disabled={!canEdit} style={{ border: 0, padding: 0, margin: 0 }}>

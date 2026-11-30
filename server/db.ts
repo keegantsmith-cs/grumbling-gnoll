@@ -406,3 +406,46 @@ CREATE TABLE IF NOT EXISTS character_journal (
 );
 CREATE INDEX IF NOT EXISTS idx_character_journal ON character_journal(character_id);
 `);
+
+// Ambience (music and sound effects the DM plays for the whole table), handouts, tonight's plan, and the treasure ledger
+db.exec(`
+CREATE TABLE IF NOT EXISTS audio_tracks (
+  id INTEGER PRIMARY KEY,
+  campaign_id INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'music', -- music | sfx
+  scene TEXT NOT NULL DEFAULT '',     -- tavern, dungeon, battle... (music only)
+  file_url TEXT NOT NULL,
+  volume INTEGER NOT NULL DEFAULT 80, -- the DM's mix level for this file, 0-100
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_audio_tracks ON audio_tracks(campaign_id);
+CREATE TABLE IF NOT EXISTS handouts (
+  id INTEGER PRIMARY KEY,
+  campaign_id INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL DEFAULT 'letter', -- letter | picture
+  title TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL DEFAULT '',
+  file_url TEXT,
+  file_type TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  last_shown_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_handouts ON handouts(campaign_id);
+CREATE TABLE IF NOT EXISTS loot_log (
+  id INTEGER PRIMARY KEY,
+  campaign_id INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+  character_id INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+  batch INTEGER NOT NULL DEFAULT 0, -- rows handed out together share a batch number
+  kind TEXT NOT NULL DEFAULT 'award', -- award | spend
+  cp INTEGER NOT NULL DEFAULT 0, sp INTEGER NOT NULL DEFAULT 0, ep INTEGER NOT NULL DEFAULT 0, gp INTEGER NOT NULL DEFAULT 0, pp INTEGER NOT NULL DEFAULT 0,
+  items TEXT NOT NULL DEFAULT '[]', -- [{name, qty}]
+  note TEXT NOT NULL DEFAULT '',
+  by_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_loot_log ON loot_log(character_id);
+CREATE INDEX IF NOT EXISTS idx_loot_log_campaign ON loot_log(campaign_id);
+`);
+addColumn("campaigns", "ambience", "TEXT NOT NULL DEFAULT '{}'"); // what is playing now: {trackId, scene, startedAt}
+addColumn("campaigns", "session_plan", "TEXT NOT NULL DEFAULT ''"); // the DM's plan for tonight (DM only)

@@ -14,6 +14,11 @@ import { Help } from "./Help";
 import { HelpBanner } from "../components/HelpBanner";
 import { DiceTray } from "../components/DiceTray";
 import { VoiceButton } from "../components/VoiceButton";
+import { AmbienceControl } from "../components/AmbienceControl";
+import { AmbienceTab } from "../components/AmbienceTab";
+import { HandoutOverlay, HandoutsTab } from "../components/Handouts";
+import { LootTab } from "../components/Loot";
+import { Tonight } from "./Tonight";
 
 export interface Campaign {
   id: number; name: string; description: string; rulesVersion: "2014" | "2024"; showMonsterResults: boolean; dmUserId: number; dmName: string;
@@ -42,9 +47,11 @@ export function CampaignPage({ id, tab, sub }: { id: number; tab: string; sub?: 
   const dm = campaign.isDM;
   const tabs: [string, string, number?][] = [
     ["table", "🎲 Table"],
+    ...(dm ? ([["tonight", "🧭 Tonight"]] as [string, string][]) : []),
     ["characters", "🧝 Characters"],
     ...(dm ? ([["approvals", "✅ Approvals", approvals.data?.length ?? 0]] as [string, string, number][]) : []),
     ...(dm ? ([["maps", "🗺️ Maps"], ["adventures", "📚 Adventures"]] as [string, string][]) : []),
+    ...(dm ? ([["ambience", "🎵 Ambience"], ["handouts", "📜 Handouts"], ["loot", "💰 Loot"]] as [string, string][]) : []),
     ["compendium", "📖 Compendium"],
     ...(dm ? ([["assistant", "🧙 AI Assistant"], ["convert", "🔄 Convert editions"]] as [string, string][]) : []),
     ["settings", dm ? "⚙️ Settings" : "ℹ️ About"],
@@ -54,6 +61,7 @@ export function CampaignPage({ id, tab, sub }: { id: number; tab: string; sub?: 
   return (
     <>
       <DiceTray />
+      <HandoutOverlay live={live} isDM={dm} />
       <div className="tabs">
         <span className="brand" style={{ alignSelf: "center", marginRight: 12, whiteSpace: "nowrap" }}>{campaign.name}</span>
         <span className="tabs-break" aria-hidden="true" />
@@ -65,6 +73,7 @@ export function CampaignPage({ id, tab, sub }: { id: number; tab: string; sub?: 
           </button>
         ))}
         </div>
+        <AmbienceControl />
         <span className="voice-slot"><VoiceButton campaign={campaign} /></span>
         <span style={{ marginLeft: 12, alignSelf: "center", whiteSpace: "nowrap" }} className="muted online-badge" title={live.presence.map((p) => p.name).join(", ")}>
           {live.connected ? `🟢 ${live.presence.length} online` : "🔴 reconnecting..."}
@@ -75,6 +84,10 @@ export function CampaignPage({ id, tab, sub }: { id: number; tab: string; sub?: 
         <TableView campaign={campaign} live={live} />
       ) : (
         <div className="page">
+          {tab === "tonight" && dm && <Tonight campaign={campaign} changed={live.changed} />}
+          {tab === "ambience" && dm && <AmbienceTab campaign={campaign} />}
+          {tab === "handouts" && dm && <HandoutsTab campaign={campaign} />}
+          {tab === "loot" && dm && <LootTab campaign={campaign} changed={live.changed} />}
           {tab === "characters" && <CharactersTab campaign={campaign} changed={live.changed} openId={sub} roll={(expr, label) => live.socket?.emit("roll", { expr, label })} />}
           {tab === "approvals" && dm && <Approvals campaign={campaign} data={approvals.data} reload={approvals.reload} />}
           {tab === "maps" && dm && <MapsTab campaign={campaign} live={live} onChange={reload} />}

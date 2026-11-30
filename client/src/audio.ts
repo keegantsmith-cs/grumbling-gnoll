@@ -1,0 +1,114 @@
+// Table audio: the DM's music and sound effects, played in each person's own browser.
+// Nothing plays until the person has clicked or tapped the page (browsers insist on that), and every person has their own volume and mute.
+import { useSyncExternalStore } from "react";
+
+export interface AmbienceState { playing: boolean; scene?: string; url?: string; volume?: number; elapsedMs?: number; startedAt?: number; trackId?: number; retune?: boolean }
+interface Settings { music: number; sfx: number; muted: boolean }
+export interface AudioView { settings: Settings; unlocked: boolean; playing: boolean; scene: string }
+
+const KEY = "gnoll.audio";
+const load = (): Settings => {
+  try { const s = JSON.parse(localStorage.getItem(KEY) ?? "{}"); return { music: clamp(s.music ?? 0.6), sfx: clamp(s.sfx ?? 0.8), muted: !!s.muted }; } catch { return { music: 0.6, sfx: 0.8, muted: false }; }
+};
+const clamp = (n: number) => Math.max(0, Math.min(1, Number(n) || 0));
+
+let settings = load();
+let unlocked = false;
+let want: AmbienceState = { playing: false };
+let cur: { el: HTMLAudioElement; url: string; startedAt?: number; base: number } | null = null;
+let view: AudioView = { settings, unlocked, playing: false, scene: "" };
+const listeners = new Set<() => void>();
+const emit = () => { view = { settings, unlocked, playing: !!want.playing, scene: want.playing ? want.scene ?? "" : "" }; listeners.forEach((l) => l()); };
+
+const target = (base: number) => (settings.muted ? 0 : clamp(settings.music * (base / 100)));
+
+function fade(el: HTMLAudioElement, to: number, ms: number, done?: () => void) {
+  const from = el.volume, steps = Math.max(1, Math.round(ms / 50));
+  let i = 0;
+  const t = setInterval(() => {
+    i++;
+    el.volume = clamp(from + ((to - from) * i) / steps);
+    if (i >= steps) { clearInterval(t); done?.(); }
+  }, 50);
+}
+
+function stopCurrent() {
+  const old = cur;
+  cur = null;
+  if (old) fade(old.el, 0, 700, () => { old.el.pause(); old.el.src = ""; });
+}
+
+function sync() {
+  if (!want.playing || !want.url) { stopCurrent(); return; }
+  if (!unlocked) return; // wait for the first click on the page
+  if (cur && cur.url === want.url && cur.startedAt === want.startedAt) {
+    cur.base = want.volume ?? 80;
+    cur.el.volume = target(cur.base); // just a new volume
+    return;
+  }
+  stopCurrent();
+  const el = new Audio(want.url);
+  el.loop = true;
+  el.preload = "auto";
+  el.volume = 0;
+  const base = want.volume ?? 80;
+  const me = { el, url: want.url, startedAt: want.startedAt, base };
+  cur = me;
+  const offset = (want.elapsedMs ?? 0) / 1000;
+  el.addEventListener("loadedmetadata", () => {
+    if (offset > 1 && isFinite(el.duration) && el.duration > 0) { try { el.currentTime = offset % el.duration; } catch { /* starts from the top, which is fine */ } }
+  }, { once: true });
+  el.play().then(() => { if (cur === me) fade(el, target(me.base), 900); }).catch(() => { if (cur === me) { cur = null; unlocked = false; emit(); } });
+}
+
+function unlock() {
+  if (unlocked) return;
+  unlocked = true;
+  emit();
+  sync();
+}
+if (typeof window !== "undefined") {
+  for (const ev of ["pointerdown", "keydown", "touchend"]) window.addEventListener(ev, unlock, { passive: true });
+}
+
+export const audio = {
+  /** The table's music changed (or we just joined). */
+  setAmbience(state: AmbienceState) { want = state ?? { playing: false }; emit(); sync(); },
+  /** Leaving the table: go quiet. */
+  stop() { want = { playing: false }; emit(); stopCurrent(); },
+  set(patch: Partial<Settings>) {
+    settings = { ...settings, ...patch, music: clamp(patch.music ?? settings.music), sfx: clamp(patch.sfx ?? settings.sfx) };
+    try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* private window: it just won't be remembered */ }
+    if (cur) cur.el.volume = target(cur.base);
+    emit();
+  },
+  /** A one-off sound effect from the DM. */
+  playSfx(url: string, volume = 80) {
+    if (!unlocked || settings.muted || !url) return;
+    const el = new Audio(url);
+    el.volume = clamp(settings.sfx * (volume / 100));
+    el.play().catch(() => {});
+  },
+  /** A short, soft chime (a handout appearing). Made in the browser, so there is no sound file to ship. */
+  chime() {
+    if (!unlocked || settings.muted || settings.sfx <= 0) return;
+    try {
+      const ctx = new AudioContext();
+      const now = ctx.currentTime;
+      [[523.25, 0], [659.25, 0.12], [783.99, 0.24]].forEach(([f, t]) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = "triangle"; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, now + t);
+        g.gain.exponentialRampToValueAtTime(0.18 * settings.sfx, now + t + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + t + 0.9);
+        o.connect(g).connect(ctx.destination);
+        o.start(now + t); o.stop(now + t + 1);
+      });
+      setTimeout(() => ctx.close().catch(() => {}), 1600);
+    } catch { /* no audio available: the handout still appears */ }
+  },
+};
+
+export function useAudio(): AudioView {
+  return useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => view);
+}

@@ -19,7 +19,7 @@ export function CharactersTab({ campaign, changed, openId, roll }: { campaign: C
   const [aiMaker, setAiMaker] = useState(false);
   useEffect(() => { if (changed.what === "characters" || changed.what === "approvals") list.reload(); }, [changed]);
 
-  if (openId) return <CharacterPage id={Number(openId)} roll={roll} onDone={() => { list.reload(); go(`c/${campaign.id}/characters`); }} />;
+  if (openId) return <CharacterPage id={Number(openId)} roll={roll} changed={changed} onDone={() => { list.reload(); go(`c/${campaign.id}/characters`); }} />;
 
   const elsewhere = (mine.data ?? []).filter((c) => c.campaignId !== campaign.id);
 

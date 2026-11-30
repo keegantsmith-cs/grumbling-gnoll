@@ -2,11 +2,11 @@
 import { Router } from "express";
 import multer from "multer";
 import crypto from "node:crypto";
-import fs from "node:fs";
 import { all, one, parseJSON, run, UPLOAD_DIR, type Row } from "../db.ts";
 import { campaignRole, requireUser } from "../auth.ts";
 import { HttpError, num } from "../helpers.ts";
 import { canSee, notify, postChat } from "../realtime.ts";
+import { dropFileIfUnused } from "./handouts.ts";
 import { JOURNAL_KINDS, visibleTo, type Viewer, type Visibility } from "../journal.ts";
 
 export const journalRoutes = Router();
@@ -115,7 +115,7 @@ journalRoutes.delete("/journal/:jid", (req, res) => {
   const { j, c } = loadEntry(num(req.params.jid), req.user!.id);
   run("DELETE FROM character_journal WHERE id = ?", j.id);
   // remove the attached file too, unless something else uses it
-  if (j.file_url && !one("SELECT 1 FROM character_journal WHERE file_url = ?", j.file_url)) fs.unlink(`${UPLOAD_DIR}/${String(j.file_url).replace(/^\/uploads\//, "")}`, () => {});
+  dropFileIfUnused(j.file_url);
   if (c.campaign_id) notify(c.campaign_id, "journal");
   res.json({ ok: true });
 });

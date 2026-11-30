@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 import { announceRoll } from "./components/DiceTray";
+import { audio } from "./audio";
 
 export interface Token {
   id: number; name: string; x: number; y: number; size: number; color: string; imageUrl: string | null;
@@ -19,6 +20,7 @@ export interface MapState {
 export interface ChatMsg { id: number; userId: number | null; name: string; kind: string; body: any; whisperTo: number | null; createdAt: string }
 export interface InitEntry { id: number; name: string; init: number | null; dex?: number; hidden?: boolean; ownerId: number; tokenId?: number | null }
 export interface Initiative { round: number; turn: number; entries: InitEntry[] }
+export interface HandoutShown { id: string; kind: "letter" | "picture" | "handout"; title: string; body: string; fileUrl: string | null; fileType: string | null; shownTo?: string[]; everyone?: boolean }
 export interface Ping { x: number; y: number; name: string; at: number }
 
 /** One live connection per open campaign. Keeps map, chat, initiative and who's online up to date. */
@@ -30,6 +32,7 @@ export function useCampaignSocket(campaignId: number, onToast: (m: string) => vo
   const [presence, setPresence] = useState<{ id: number; name: string }[]>([]);
   const [pings, setPings] = useState<Ping[]>([]);
   const [connected, setConnected] = useState(false);
+  const [handout, setHandout] = useState<HandoutShown | null>(null);
   const [changed, setChanged] = useState<{ what: string; at: number }>({ what: "", at: 0 });
   const toastRef = useRef(onToast);
   toastRef.current = onToast;
@@ -53,6 +56,9 @@ export function useCampaignSocket(campaignId: number, onToast: (m: string) => vo
     s.on("chat:update", (msg: ChatMsg) => setChat((c) => c.map((m) => (m.id === msg.id ? msg : m))));
     s.on("initiative", setInitiative);
     s.on("presence", setPresence);
+    s.on("ambience", (a) => audio.setAmbience(a));
+    s.on("sfx", (x: { url: string; volume: number }) => audio.playSfx(x.url, x.volume));
+    s.on("handout", (h: HandoutShown) => { setHandout(h); audio.chime(); });
     s.on("toast", (m: string) => toastRef.current(m));
     s.on("changed", (what: string) => setChanged({ what, at: Date.now() }));
     s.on("ping", (p: Omit<Ping, "at">) => {
@@ -60,10 +66,10 @@ export function useCampaignSocket(campaignId: number, onToast: (m: string) => vo
       setPings((ps) => [...ps, ping]);
       setTimeout(() => setPings((ps) => ps.filter((x) => x !== ping)), 2500);
     });
-    return () => { s.disconnect(); };
+    return () => { s.disconnect(); audio.stop(); };
   }, [campaignId]);
 
-  return { socket, map, chat, initiative, presence, pings, connected, changed };
+  return { socket, map, chat, initiative, presence, pings, connected, changed, handout, closeHandout: () => setHandout(null) };
 }
 
 export type CampaignSocket = ReturnType<typeof useCampaignSocket>;
