@@ -16,27 +16,77 @@ const clamp = (n: number) => Math.max(0, Math.min(1, Number(n) || 0));
 let settings = load();
 let unlocked = false;
 let want: AmbienceState = { playing: false };
-let cur: { el: HTMLAudioElement; url: string; startedAt?: number; base: number; done?: boolean } | null = null;
+let cur: { el: HTMLAudioElement; v: Voice; url: string; startedAt?: number; base: number; done?: boolean } | null = null;
 let view: AudioView = { settings, unlocked, playing: false, scene: "" };
 const listeners = new Set<() => void>();
 const emit = () => { view = { settings, unlocked, playing: !!want.playing, scene: want.playing ? want.scene ?? "" : "" }; listeners.forEach((l) => l()); };
 
 const target = (base: number) => (settings.muted ? 0 : clamp(settings.music * (base / 100)));
 
-function fade(el: HTMLAudioElement, to: number, ms: number, done?: () => void) {
-  const from = el.volume, steps = Math.max(1, Math.round(ms / 50));
-  let i = 0;
-  const t = setInterval(() => {
-    i++;
-    el.volume = clamp(from + ((to - from) * i) / steps);
-    if (i >= steps) { clearInterval(t); done?.(); }
-  }, 50);
+// ---- volume that works everywhere ----
+// An audio element's own volume setting is ignored on iPhone and iPad (Safari always plays at full level), so sound is
+// routed through the browser's audio mixer and the level is set there. Browsers without a mixer fall back to the old way.
+let mixer: AudioContext | null = null;
+function getMixer(): AudioContext | null {
+  if (mixer) return mixer;
+  try {
+    const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    mixer = AC ? new AC() : null;
+  } catch { mixer = null; }
+  return mixer;
+}
+/** Wake the mixer up: browsers only allow this right after a click or tap (and iPhones can pause it after a phone call). */
+function wakeMixer() { const m = getMixer(); if (m && m.state !== "running") void m.resume().catch(() => {}); }
+
+interface Voice { el: HTMLAudioElement; set(level: number): void; fade(to: number, ms: number, done?: () => void): void; release(): void }
+function voice(url: string, level: number): Voice {
+  const el = new Audio(url);
+  el.preload = "auto";
+  const m = getMixer();
+  let gain: GainNode | null = null;
+  if (m) {
+    try {
+      const src = m.createMediaElementSource(el);
+      gain = m.createGain();
+      gain.gain.value = clamp(level);
+      src.connect(gain).connect(m.destination);
+      el.volume = 1;
+    } catch { gain = null; }
+  }
+  if (!gain) el.volume = clamp(level);
+  let timer: ReturnType<typeof setInterval> | undefined;
+  return {
+    el,
+    set(v) {
+      if (timer) { clearInterval(timer); timer = undefined; }
+      if (gain && m) { gain.gain.cancelScheduledValues(m.currentTime); gain.gain.setValueAtTime(clamp(v), m.currentTime); } else el.volume = clamp(v);
+    },
+    fade(to, ms, done) {
+      if (timer) { clearInterval(timer); timer = undefined; }
+      if (gain && m) {
+        const now = m.currentTime;
+        gain.gain.cancelScheduledValues(now);
+        gain.gain.setValueAtTime(gain.gain.value, now);
+        gain.gain.linearRampToValueAtTime(clamp(to), now + ms / 1000);
+        if (done) setTimeout(done, ms + 30);
+        return;
+      }
+      const from = el.volume, steps = Math.max(1, Math.round(ms / 50));
+      let i = 0;
+      timer = setInterval(() => {
+        i++;
+        el.volume = clamp(from + ((to - from) * i) / steps);
+        if (i >= steps) { clearInterval(timer); timer = undefined; done?.(); }
+      }, 50);
+    },
+    release() { el.pause(); el.removeAttribute("src"); el.load(); try { gain?.disconnect(); } catch { /* already gone */ } },
+  };
 }
 
 function stopCurrent() {
   const old = cur;
   cur = null;
-  if (old) fade(old.el, 0, 700, () => { old.el.pause(); old.el.src = ""; });
+  if (old) old.v.fade(0, 700, () => old.v.release());
 }
 
 function sync() {
@@ -45,16 +95,15 @@ function sync() {
   if (cur && cur.url === want.url && cur.startedAt === want.startedAt) {
     cur.base = want.volume ?? 80;
     cur.el.loop = (want.mode ?? "repeat") === "repeat"; // the DM may have changed what happens at the end
-    if (!cur.done) cur.el.volume = target(cur.base); // just a new volume
+    if (!cur.done) cur.v.set(target(cur.base)); // just a new volume
     return;
   }
   stopCurrent();
-  const el = new Audio(want.url);
+  const v = voice(want.url, 0);
+  const el = v.el;
   el.loop = (want.mode ?? "repeat") === "repeat";
-  el.preload = "auto";
-  el.volume = 0;
   const base = want.volume ?? 80;
-  const me = { el, url: want.url, startedAt: want.startedAt, base };
+  const me = { el, v, url: want.url, startedAt: want.startedAt, base };
   cur = me;
   const offset = (want.elapsedMs ?? 0) / 1000;
   el.addEventListener("loadedmetadata", () => {
@@ -65,7 +114,8 @@ function sync() {
     }
   }, { once: true });
   el.addEventListener("ended", () => finished(me));
-  el.play().then(() => { if (cur === me) fade(el, target(me.base), 900); }).catch(() => { if (cur === me) { cur = null; unlocked = false; emit(); } });
+  wakeMixer();
+  el.play().then(() => { if (cur === me) v.fade(target(me.base), 900); }).catch(() => { if (cur === me) { cur = null; unlocked = false; emit(); } });
 }
 
 /** The song reached its end (and isn't repeating): go quiet, and in playlist mode ask the server for the next song. */
@@ -83,6 +133,7 @@ function finished(me: NonNullable<typeof cur>) {
 }
 
 function unlock() {
+  wakeMixer();
   if (unlocked) return;
   unlocked = true;
   emit();
@@ -100,21 +151,32 @@ export const audio = {
   set(patch: Partial<Settings>) {
     settings = { ...settings, ...patch, music: clamp(patch.music ?? settings.music), sfx: clamp(patch.sfx ?? settings.sfx) };
     try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* private window: it just won't be remembered */ }
-    if (cur) cur.el.volume = target(cur.base);
+    if (cur && !cur.done) cur.v.set(target(cur.base));
     emit();
   },
   /** A one-off sound effect from the DM. */
   playSfx(url: string, volume = 80) {
     if (!unlocked || settings.muted || !url) return;
-    const el = new Audio(url);
-    el.volume = clamp(settings.sfx * (volume / 100));
-    el.play().catch(() => {});
+    wakeMixer();
+    const v = voice(url, settings.sfx * (volume / 100));
+    v.el.addEventListener("ended", () => v.release(), { once: true });
+    v.el.play().catch(() => v.release());
+  },
+  /** The DM listening to one of their own sounds ("only you hear this"), with a level that can change while it plays. */
+  preview(url: string, level: number) {
+    wakeMixer();
+    const v = voice(url, level);
+    v.el.addEventListener("ended", () => v.release(), { once: true });
+    const playing = v.el.play();
+    return { setLevel: (l: number) => v.set(l), stop: () => v.release(), playing };
   },
   /** A short, soft chime (a handout appearing). Made in the browser, so there is no sound file to ship. */
   chime() {
     if (!unlocked || settings.muted || settings.sfx <= 0) return;
     try {
-      const ctx = new AudioContext();
+      const ctx = getMixer();
+      if (!ctx) return;
+      wakeMixer();
       const now = ctx.currentTime;
       [[523.25, 0], [659.25, 0.12], [783.99, 0.24]].forEach(([f, t]) => {
         const o = ctx.createOscillator(), g = ctx.createGain();
@@ -125,7 +187,6 @@ export const audio = {
         o.connect(g).connect(ctx.destination);
         o.start(now + t); o.stop(now + t + 1);
       });
-      setTimeout(() => ctx.close().catch(() => {}), 1600);
     } catch { /* no audio available: the handout still appears */ }
   },
 };

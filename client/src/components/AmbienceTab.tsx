@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
+import { audio } from "../audio";
 import { useLoad, useStatus } from "../hooks";
 import type { Campaign } from "../pages/Campaign";
 import { sceneIcon } from "./AmbienceControl";
@@ -23,8 +24,9 @@ export function AmbienceTab({ campaign }: { campaign: Campaign }) {
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
-  const preview = useRef<HTMLAudioElement | null>(null);
-  useEffect(() => () => { preview.current?.pause(); }, []);
+  // the song you're listening to on your own, so its Level slider changes it as you drag
+  const preview = useRef<{ id: number; setLevel: (l: number) => void; stop: () => void } | null>(null);
+  useEffect(() => () => { preview.current?.stop(); }, []);
   if (!data) return <div className="page muted">Loading...</div>;
 
   const act = async (fn: () => Promise<unknown>, done?: string) => { try { await fn(); await reload(); if (done) toast(done); } catch (e) { toast((e as Error).message); } };
@@ -40,7 +42,13 @@ export function AmbienceTab({ campaign }: { campaign: Campaign }) {
     await act(() => api.post(`${base}/tracks`, fd), "Uploaded. It's in your library below.");
     setBusy(false); setFile(null); setName(""); if (fileInput.current) fileInput.current.value = "";
   };
-  const listen = (t: Track) => { preview.current?.pause(); const a = new Audio(t.url); a.volume = t.volume / 100; preview.current = a; a.play().catch(() => toast("Your browser wouldn't play that file. Try an mp3.")); };
+  const listen = (t: Track) => {
+    preview.current?.stop();
+    if (preview.current?.id === t.id) { preview.current = null; return; } // pressing Listen again stops it
+    const p = audio.preview(t.url, t.volume / 100);
+    preview.current = { id: t.id, setLevel: p.setLevel, stop: p.stop };
+    p.playing.catch(() => toast("Your browser wouldn't play that file. Try an mp3."));
+  };
 
   return (
     <div className="page">
@@ -99,9 +107,9 @@ export function AmbienceTab({ campaign }: { campaign: Campaign }) {
               </select>
             )}
             <label className="row" style={{ gap: 6 }}>Level
-              <input type="range" min={0} max={100} defaultValue={t.volume} style={{ width: 100 }} aria-label={`Volume of ${t.name}`} onPointerUp={(e) => act(() => api.patch(`${base}/tracks/${t.id}`, { volume: Number((e.target as HTMLInputElement).value) }))} onKeyUp={(e) => act(() => api.patch(`${base}/tracks/${t.id}`, { volume: Number((e.target as HTMLInputElement).value) }))} />
+              <input type="range" min={0} max={100} defaultValue={t.volume} style={{ width: 100 }} aria-label={`Volume of ${t.name}`} onInput={(e) => { if (preview.current?.id === t.id) preview.current.setLevel(Number((e.target as HTMLInputElement).value) / 100); }} onPointerUp={(e) => act(() => api.patch(`${base}/tracks/${t.id}`, { volume: Number((e.target as HTMLInputElement).value) }))} onKeyUp={(e) => act(() => api.patch(`${base}/tracks/${t.id}`, { volume: Number((e.target as HTMLInputElement).value) }))} />
             </label>
-            <button className="small" onClick={() => listen(t)} title="Only you hear this">🎧 Listen</button>
+            <button className="small" onClick={() => listen(t)} title="Only you hear this. Drag Level while it plays to try a volume.">🎧 Listen</button>
             {t.kind === "music"
               ? <button className="small primary" onClick={() => act(() => api.post(`${base}/play`, { trackId: t.id }))}>▶ Play for everyone</button>
               : <button className="small primary" onClick={() => act(() => api.post(`${base}/sfx`, { trackId: t.id }))}>🔔 Play now</button>}
