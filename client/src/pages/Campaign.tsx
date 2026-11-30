@@ -21,6 +21,8 @@ import { LootTab } from "../components/Loot";
 import { Tonight } from "./Tonight";
 import { NightOverlay } from "../components/LastOrders";
 import { PreviouslyOn } from "../components/PreviouslyOn";
+import { SuspenseOverlay } from "../components/Suspense";
+import { BreakBanner } from "../components/Break";
 import { MomentBanner, useMoments } from "../moments";
 import { History } from "./History";
 
@@ -77,6 +79,7 @@ export function CampaignPage({ id, tab, sub }: { id: number; tab: string; sub?: 
       <HandoutOverlay live={live} isDM={dm} />
       <NightOverlay live={live} />
       <PreviouslyOn campaign={campaign} live={live} />
+      <SuspenseOverlay live={live} campaignId={id} me={status.user?.id ?? 0} isDM={dm} />
       <MomentBanner banner={moments.banner} dismiss={moments.dismiss} />
       <div className="tabs">
         <span className="brand" style={{ alignSelf: "center", marginRight: 12, whiteSpace: "nowrap" }}>{campaign.name}</span>
@@ -95,12 +98,13 @@ export function CampaignPage({ id, tab, sub }: { id: number; tab: string; sub?: 
           {live.connected ? `🟢 ${live.presence.length} online` : "🔴 reconnecting..."}
         </span>
       </div>
+      <BreakBanner live={live} />
       {tab !== "help" && <HelpBanner campaign={campaign} />}
       {tab === "table" ? (
         <TableView campaign={campaign} live={live} />
       ) : (
         <div className="page">
-          {tab === "tonight" && dm && <Tonight campaign={campaign} changed={live.changed} />}
+          {tab === "tonight" && dm && <Tonight campaign={campaign} changed={live.changed} live={live} />}
           {tab === "ambience" && dm && <AmbienceTab campaign={campaign} />}
           {tab === "handouts" && dm && <HandoutsTab campaign={campaign} />}
           {tab === "loot" && dm && <LootTab campaign={campaign} changed={live.changed} />}

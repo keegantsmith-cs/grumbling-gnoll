@@ -2,9 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { go, useLoad, useStatus } from "../hooks";
 import type { Campaign } from "./Campaign";
+import type { CampaignSocket } from "../socket";
 import { Markdown } from "../components/Markdown";
 import { sceneIcon } from "../components/AmbienceControl";
 import { EndTheNight } from "../components/LastOrders";
+import { Spotlight } from "../components/Spotlight";
+import { BreakControl } from "../components/Break";
+import { CallRollButton } from "../components/Suspense";
 
 interface Dash {
   plan: string; notes: string; nextSessionAt: string | null; sessionNote: string; mapName: string | null; inFight: boolean;
@@ -18,7 +22,7 @@ interface Dash {
 const hpColor = (hp: number, max: number) => (hp <= 0 ? "#6b1d12" : hp / Math.max(1, max) <= 0.25 ? "#b3392b" : hp / Math.max(1, max) <= 0.5 ? "#c79a3b" : "#4f8a3a");
 
 /** DM only: everything you need during the session on one screen. */
-export function Tonight({ campaign, changed }: { campaign: Campaign; changed: { what: string; at: number } }) {
+export function Tonight({ campaign, changed, live }: { campaign: Campaign; changed: { what: string; at: number }; live: CampaignSocket }) {
   const { toast } = useStatus();
   const { data, reload } = useLoad<Dash>(`/campaigns/${campaign.id}/dashboard`);
   const ambience = useLoad<{ now: { playing: boolean; scene?: string }; scenes: string[]; tracks: { scene: string; kind: string }[] }>(`/campaigns/${campaign.id}/ambience`);
@@ -55,7 +59,10 @@ export function Tonight({ campaign, changed }: { campaign: Campaign; changed: { 
         </div>
       )}
 
-      <div style={{ marginBottom: 12 }}><EndTheNight campaignId={campaign.id} /></div>
+      <div className="col" style={{ marginBottom: 12, gap: 8 }}>
+        <BreakControl campaignId={campaign.id} live={live} />
+        <EndTheNight campaignId={campaign.id} />
+      </div>
 
       <div className="tonight-grid">
         <div className="card tonight-wide">
@@ -70,6 +77,8 @@ export function Tonight({ campaign, changed }: { campaign: Campaign; changed: { 
             </details>
           )}
         </div>
+
+        <Spotlight campaignId={campaign.id} changed={changed} />
 
         <div className="card tonight-wide">
           <b>🧝 The party</b>
@@ -86,6 +95,7 @@ export function Tonight({ campaign, changed }: { campaign: Campaign; changed: { 
               {p.deathSaves && <span className="pill bad">death saves ✔{p.deathSaves.successes} ✘{p.deathSaves.failures}</span>}
               {p.conditions.map((c) => <span key={c} className="pill warn">{c}</span>)}
               {p.concentrating && <span className="pill">🔮 {p.concentrating}</span>}
+              <CallRollButton campaignId={campaign.id} characterId={p.id} name={p.name} />
             </div>
           ))}
         </div>

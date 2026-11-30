@@ -583,3 +583,30 @@ body.your-turn::after { content: ""; position: fixed; inset: 0; z-index: 140; po
 .lookup-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 10px; font-size: 13px; }
 .lookup-group { display: inline-flex; gap: 6px; flex-wrap: wrap; }
 .rule-info { white-space: nowrap; }
+
+/* ----- suspense roll, break time, spotlight ----- */
+.suspense-backdrop { position: fixed; inset: 0; z-index: 110; display: flex; align-items: center; justify-content: center; padding: 16px; background: radial-gradient(ellipse at center, #000a 0%, #000d 100%); animation: handout-fade .3s ease-out; }
+.suspense-card { text-align: center; max-width: 420px; width: 100%; background: linear-gradient(#2d251d, #1d1812); border: 2px solid var(--gold); border-radius: 14px; padding: 18px 20px; box-shadow: 0 0 40px #c79a3b44, 0 12px 40px #000; }
+.suspense-title { font-family: Cinzel, serif; font-size: 22px; color: var(--gold); }
+.suspense-label { margin: 2px 0 10px; font-size: 16px; }
+.suspense-die { width: 150px; height: 150px; margin: 8px auto; display: grid; place-items: center; font-family: Cinzel, serif; font-size: 64px; font-weight: 700; background: var(--gold); color: var(--text); clip-path: polygon(50% 0%, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%); }
+.suspense-die > span { display: grid; place-items: center; width: 92%; height: 92%; background: #17130f; clip-path: polygon(50% 0%, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%); }
+.suspense-die.waiting { animation: suspense-pulse 1.3s ease-in-out infinite; color: var(--gold); }
+.suspense-die.shown { animation: suspense-pop .5s cubic-bezier(.2,.9,.3,1.4); }
+.suspense-die.crit { color: #ffe08a; text-shadow: 0 0 18px #ffb300, 0 0 36px #ff8f00; animation: suspense-pop .6s cubic-bezier(.2,.9,.3,1.4); }
+.suspense-die.fumble { color: #ff8a73; animation: suspense-shake .5s; }
+.suspense-note { margin: 4px 0; font-size: 15px; }
+.suspense-note.good { color: #8fe07a; font-weight: 700; } .suspense-note.bad { color: #ff7a63; font-weight: 700; }
+.suspense-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; }
+button.big { font-size: 18px; padding: 10px 22px; min-height: 44px; }
+.suspense-foot { margin-top: 10px; display: flex; justify-content: center; gap: 8px; }
+@keyframes suspense-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+@keyframes suspense-pop { from { transform: scale(.4) rotate(-20deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes suspense-shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-10px); } 40%, 80% { transform: translateX(10px); } }
+@media (prefers-reduced-motion: reduce) { .suspense-die, .suspense-backdrop { animation: none !important; } }
+.break-bar { display: flex; align-items: center; gap: 10px; padding: 8px 16px; background: #2a2216; border-bottom: 1px solid var(--gold); font-size: 15px; }
+.break-bar.over { background: #1f3318; border-bottom-color: #4f8a3a; }
+.break-cup { font-size: 22px; } .break-time { font-family: Cinzel, serif; font-size: 20px; color: var(--gold); }
+.spot-card { padding: 10px 0; border-top: 1px solid var(--line); }
+.spot-area { margin-top: 4px; font-size: 14px; }
+.spot-card textarea { margin-bottom: 4px; }

@@ -476,3 +476,7 @@ CREATE TABLE IF NOT EXISTS recap_seen (
 
 // The Bard's line: an optional one-sentence AI flourish after big moments. Off until the DM turns it on.
 addColumn("campaigns", "bard_lines", "INTEGER NOT NULL DEFAULT 0");
+
+// Suspense rolls (a roll the DM calls for, everyone watches), break time, and the spotlight
+addColumn("campaigns", "suspense", "TEXT NOT NULL DEFAULT '{}'");
+addColumn("campaigns", "break_state", "TEXT NOT NULL DEFAULT '{}'");

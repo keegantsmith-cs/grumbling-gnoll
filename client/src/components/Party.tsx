@@ -3,6 +3,7 @@ import { api } from "../api";
 import { go, useStatus } from "../hooks";
 import type { CampaignSocket } from "../socket";
 import type { Campaign } from "../pages/Campaign";
+import { CallRollButton } from "./Suspense";
 import { ABILITIES, ABILITY_NAMES, SKILLS, classSummary, derive, fmtMod, type CharacterData } from "../../../shared/character";
 
 export function PartyPanel({ campaign, live }: { campaign: Campaign; live: CampaignSocket }) {
@@ -32,6 +33,7 @@ function QuickSheet({ c, live, compact, reload }: { c: any; live: CampaignSocket
       <div className="row">
         <button type="button" className="link grow" style={{ textDecoration: "none", color: "var(--text)", fontWeight: 700, textAlign: "left" }} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "▾" : "▸"} {d.name}</button>
         <span className="muted">{c.ownerName}</span>
+        {compact && c.campaignId && <CallRollButton campaignId={c.campaignId} characterId={c.id} name={d.name} />}
       </div>
       <div className="muted" style={{ fontSize: 12 }}>Lvl {dv.level} {classSummary(d)}</div>
       <div className="row" style={{ margin: "6px 0" }}>

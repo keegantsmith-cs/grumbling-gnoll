@@ -11,6 +11,7 @@ import { publicHealth, registerCombat, turnChanged, loadSheet } from "./combat.t
 import { recordStat, ensureEncounter, endEncounter } from "./stats.ts";
 import { ambienceState } from "./ambience.ts";
 import { bardMoment } from "./bard.ts";
+import { breakState, suspenseState } from "./scene.ts";
 import type { MonsterCombat } from "../shared/combat.ts";
 
 let io: Server;
@@ -333,6 +334,8 @@ export function initRealtime(server: HttpServer) {
       socket.emit("initiative", initiativeFor(parseJSON(c.initiative, { round: 1, turn: 0, entries: [] }), d.isDM, d.campaignId));
       socket.emit("chatHistory", chatHistoryFor(d.campaignId, d.user.id, !!d.isDM));
       socket.emit("ambience", ambienceState(d.campaignId));
+      socket.emit("suspense", suspenseState(d.campaignId));
+      socket.emit("break", breakState(d.campaignId));
       socket.emit("presence", presence(d.campaignId));
       socket.to(room(d.campaignId)).emit("presence", presence(d.campaignId));
     });
@@ -638,6 +641,13 @@ export function initRealtime(server: HttpServer) {
       if (p.op === "next" && state.entries.length) turnChanged(d.campaignId, { prev: prevEntry, prevRound, cur: state.entries[state.turn], round: state.round });
     });
   });
+}
+
+/** Who has the table open right now (user ids). */
+export function onlineUserIds(campaignId: number): Set<number> {
+  const ids = new Set<number>();
+  if (io) eachSocket(campaignId, (_s, d) => ids.add(d.user.id));
+  return ids;
 }
 
 function presence(campaignId: number) {

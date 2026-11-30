@@ -156,3 +156,13 @@ ambienceRoutes.post("/campaigns/:id/ambience/sfx", (req, res) => {
   emitCampaign(id, "sfx", { url: t.file_url, volume: t.volume });
   res.json({ ok: true });
 });
+
+/** Start a scene's music for everyone (used by break time). Returns false when that scene has no songs. */
+export function playSceneNow(campaignId: number, scene: string): boolean {
+  const options = all("SELECT * FROM audio_tracks WHERE campaign_id = ? AND kind = 'music' AND scene = ?", campaignId, scene);
+  if (!options.length) return false;
+  const t = options[Math.floor(Math.random() * options.length)];
+  run("UPDATE campaigns SET ambience = ? WHERE id = ?", JSON.stringify({ trackId: t.id, scene: t.scene, startedAt: Date.now() }), campaignId);
+  emitCampaign(campaignId, "ambience", ambienceState(campaignId));
+  return true;
+}

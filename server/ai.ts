@@ -261,6 +261,40 @@ export async function bardLine(campaignId: number, userId: number, facts: string
   }
 }
 
+// ---------- Spotlight ideas (for the DM's eyes only) ----------
+
+const SpotlightSchema = z.object({
+  roll: z.object({ skill: z.string(), reason: z.string() }),
+  moment: z.string(),
+  hook: z.string(),
+});
+export type SpotlightIdea = z.infer<typeof SpotlightSchema>;
+
+/** One short, specific idea to bring a quiet player in, using where their hero is standing. The DM reads it; players never get this text. */
+export async function spotlightIdea(campaignId: number, userId: number, facts: string): Promise<SpotlightIdea> {
+  const anthropic = getClient();
+  try {
+    checkBudget();
+    const msg = await anthropic.beta.messages.parse({
+      ...callParams("assistant"),
+      max_tokens: 700,
+      output_config: { effort: "low", format: betaZodOutputFormat(SpotlightSchema) },
+      system: [{ type: "text", text: `You help a Dungeon Master of a D&D 5e game give a quiet player a moment to shine. You are given the player's hero, where the hero is standing on the map, and recent table talk. Suggest ONE idea that fits that exact spot and that hero.
+- roll: the single most fitting skill check (use the exact standard 5e skill name, e.g. "Perception") and one sentence on why it fits here.
+- moment: a one- or two-sentence scene the DM could describe to just this hero, using the surroundings, that invites a choice. End with an open question.
+- hook: one sentence tying it to the hero's background, personality or journal so it feels personal.
+Be concrete and short. Use only what you are given; do not invent major plot. Plain text, no Markdown.` }],
+      messages: [{ role: "user", content: facts.slice(0, 3500) }],
+    });
+    checkStop(msg);
+    if (!msg.parsed_output) throw new AIError("The idea came back in an unexpected format. Try again.");
+    logUsage(campaignId, userId, "spotlight", facts, msg.parsed_output, msg);
+    return msg.parsed_output;
+  } catch (e) {
+    friendlyError(e);
+  }
+}
+
 // ---------- Character review (imports from other campaigns, or any pending change) ----------
 
 const ReviewSchema = z.object({
