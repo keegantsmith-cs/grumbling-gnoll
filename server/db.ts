@@ -8,6 +8,8 @@ fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
 export const db = new Database(path.join(DATA_DIR, "grumbling-gnoll.db"));
 db.pragma("journal_mode = WAL");
+// With WAL this is still safe if the site crashes; it just skips an extra disk flush on every write (faster on small droplets)
+db.pragma("synchronous = NORMAL");
 db.pragma("foreign_keys = ON");
 
 db.exec(`
