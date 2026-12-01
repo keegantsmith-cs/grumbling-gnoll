@@ -6,6 +6,7 @@ import { COOKIE, campaignRole, userFromToken } from "./auth.ts";
 import { serverTroubleMessage } from "./trouble.ts";
 import { describeRoll, diceList, rollDice } from "../shared/dice.ts";
 import { derive, normalizeCharacter } from "../shared/character.ts";
+import { freeSpots } from "../shared/placement.ts";
 import { discordChat, discordCombatEnd, discordTurn } from "./discord.ts";
 import { publicHealth, registerCombat, turnChanged, loadSheet } from "./combat.ts";
 import { recordStat, ensureEncounter, endEncounter } from "./stats.ts";
@@ -679,9 +680,14 @@ export function addMonsterTokens(campaignId: number, userId: number, m: MonsterD
   const size = Math.min(6, Math.max(0.5, m.size ?? 1));
   const step = g * Math.max(1, size);
   const perRow = Math.min(count, 5);
-  // Start from the given spot (or the middle of the map), laid out in a small block
+  // Dropped on a spot: lay the block out from there. Added from a list: find free squares near the middle, clear of every token.
+  const dropped = m.x != null;
   const x0 = (m.x ?? map.width / 2) - ((perRow - 1) * step) / 2;
   const y0 = m.y ?? map.height / 2;
+  const free = dropped ? null : freeSpots({
+    count, size, grid: g, offX: map.grid_offset_x || 0, offY: map.grid_offset_y || 0, cx: map.width / 2, cy: map.height / 2, width: map.width, height: map.height,
+    taken: (all("SELECT x, y, size FROM tokens WHERE map_id = ?", map.id) as Row[]).map((t) => ({ x: Number(t.x), y: Number(t.y), size: Number(t.size) || 1 })),
+  });
   const state = parseJSON<{ round: number; turn: number; entries: Row[] }>(c.initiative, { round: 1, turn: 0, entries: [] });
   const dex = Math.round(m.dexMod ?? 0);
   // Dropping the same monster again carries on the numbering (Goblin 4, Goblin 5) so every token has its own name
@@ -697,7 +703,7 @@ export function addMonsterTokens(campaignId: number, userId: number, m: MonsterD
     const name = count > 1 || same.length ? `${m.name} ${firstNumber + i}` : m.name;
     // line each token up with the grid
     const snapTo = (v: number, off: number) => (Math.round(size) % 2 === 0 ? Math.round((v - off) / g) * g + off : Math.floor((v - off) / g) * g + off + g / 2);
-    const x = snapTo(x0 + (i % perRow) * step, map.grid_offset_x || 0), y = snapTo(y0 + Math.floor(i / perRow) * step, map.grid_offset_y || 0);
+    const x = free ? free[i].x : snapTo(x0 + (i % perRow) * step, map.grid_offset_x || 0), y = free ? free[i].y : snapTo(y0 + Math.floor(i / perRow) * step, map.grid_offset_y || 0);
     const r = run(
       "INSERT INTO tokens (map_id, name, x, y, size, color, image_url, hidden, hp, max_hp, meta, ac, combat) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
       map.id, name.slice(0, 60), x, y, size, m.color ?? "#7a2e1f", m.imageUrl ?? null, m.hidden ? 1 : 0, hp, hp, JSON.stringify(m.meta ?? {}), m.combat?.ac ?? null, JSON.stringify(m.combat ?? {}),

@@ -254,6 +254,13 @@ test("dashboard: DM only, shows the party and tonight's plan", async () => {
   assert.equal(has((await sam.get(`/campaigns/${cid}`)).data, "Ambush"), false);
 });
 
+test("dashboard: journal previews are plain text, with no ** or # marks", async () => {
+  const e = await dm.post(`/characters/${samChar}/journal`, { kind: "note", title: "Marked up", body: "# Heading\nWe met **Brother Aldric** and _hid_ the [map](http://x.y).", visibility: "party" });
+  assert.equal(e.status, 200, JSON.stringify(e.data));
+  const p = (await dm.get(`/campaigns/${cid}/dashboard`)).data.journal.find((j: any) => j.title === "Marked up");
+  assert.equal(p.preview, "Heading We met Brother Aldric and hid the map.");
+});
+
 // ---------------- loot ----------------
 test("loot: coins split evenly, items go where the DM says, sheets update, each player is told privately", async () => {
   const s = await sam.listen(cid), j = await jo.listen(cid);
