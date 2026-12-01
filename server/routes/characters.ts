@@ -70,6 +70,11 @@ function cleanData(raw: unknown, rules: RulesVersion): CharacterData {
   const s = JSON.stringify(d);
   if (s.length > 500_000) throw new HttpError(400, "That character sheet is too large");
   d.name = String(d.name || "Unnamed").slice(0, 80);
+  // Picture links are our own uploads (or an https link for a portrait); anything else is dropped
+  const up = (u: unknown) => { const t = String(u ?? "").trim(); return /^\/uploads\/[\w.-]+$/.test(t) ? t : ""; };
+  const pu = String(d.portraitUrl ?? "").trim();
+  d.portraitUrl = up(pu) || (/^https:\/\/\S+$/.test(pu) && pu.length <= 2000 ? pu : "");
+  d.fullBodyUrl = up(d.fullBodyUrl);
   return d;
 }
 

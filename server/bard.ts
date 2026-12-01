@@ -14,9 +14,11 @@ export type BardMoment =
 const singing = new Set<number>();
 
 const clean = (s: unknown) => String(s ?? "").replace(/[\r\n]+/g, " ").replace(/[<>]/g, "").slice(0, 60);
+/** An attack roll's label ends with the target ("Longsword attack → Goblin"): the bard never hears who or what was targeted. */
+const cleanWhat = (s: unknown) => clean(String(s ?? "").replace(/\s*(?:→|->|=>|\bvs\.?\b|\bagainst\b).*$/i, ""));
 
 export function bardFacts(m: BardMoment): string {
-  if (m.type === "nat20") return `${clean(m.hero)} rolled a natural 20${m.what ? ` (${clean(m.what)})` : ""}.`;
+  if (m.type === "nat20") return `${clean(m.hero)} rolled a natural 20${cleanWhat(m.what) ? ` (${cleanWhat(m.what)})` : ""}.`;
   if (m.type === "down") return `${clean(m.hero)} was knocked unconscious in battle and fell.`;
   return `The party won the fight. Still standing: ${m.heroes.slice(0, 6).map(clean).join(", ")}.`;
 }
