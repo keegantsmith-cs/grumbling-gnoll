@@ -67,7 +67,7 @@ export function CharactersTab({ campaign, changed, openId, roll }: { campaign: C
           const dv = derive(c.data);
           return (
             <div key={c.id} className="card clickable" aria-label={`Open ${c.name}`} {...activate(() => go(`c/${campaign.id}/characters/${c.id}`))}>
-              <div className="row"><Avatar url={c.data.portraitUrl} name={c.name} size={48} /><h2 className="grow" style={{ margin: 0, overflowWrap: "anywhere" }}>{c.name}</h2><StatusPill c={c} /></div>
+              <div className="row" style={{ flexWrap: "wrap" }}><Avatar url={c.data.portraitUrl} name={c.name} size={48} /><h2 className="grow" style={{ margin: 0, flex: "1 1 140px", overflowWrap: "break-word" }}>{c.name}</h2><StatusPill c={c} /></div>
               <p className="muted" style={{ margin: "4px 0" }}>Level {dv.level} {c.data.species} {classSummary(c.data)}</p>
               <p className="muted" style={{ margin: 0 }}>Played by {c.ownerName}{c.ownerId === status.user?.id ? " (you)" : ""}</p>
               <div className="row" style={{ marginTop: 6 }}>

@@ -84,7 +84,7 @@ function SessionView({ campaign, sid, back }: { campaign: Campaign; sid: number;
           <h3 style={{ marginTop: 0 }}>⚔ Fights</h3>
           {data.fights.map((f: any) => (
             <div key={f.id} style={{ marginBottom: 10 }}>
-              <b>{f.name}</b> <span className="muted">· {f.rounds} round{f.rounds === 1 ? "" : "s"} · {f.totals.dealt} damage · {f.totals.healed} healed{campaign.isDM && !f.shared ? " · not shared with players" : ""}</span>
+              <b>{f.name}</b> <span className="muted">· {f.rounds} round{f.rounds === 1 ? "" : "s"} · {f.totals.dealt} damage dealt by the party · {f.totals.healed} healed{campaign.isDM && !f.shared ? " · not shared with players" : ""}</span>
               {f.highlights.length > 0 && <ul style={{ margin: "4px 0" }}>{f.highlights.map((x: string) => <li key={x}>{x}</li>)}</ul>}
               {f.defeated.length > 0 && <div className="muted" style={{ fontSize: 13 }}>Fallen: {f.defeated.map((d: any) => `${d.name}${d.by ? ` (by ${d.by})` : ""}`).join(", ")}</div>}
             </div>

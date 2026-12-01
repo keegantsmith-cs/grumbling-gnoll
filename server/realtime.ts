@@ -410,13 +410,25 @@ export function initRealtime(server: HttpServer) {
         const ch = characterId ? one("SELECT owner_id FROM characters WHERE id = ? AND campaign_id = ?", characterId, d.campaignId) : null;
         if (!ch || ch.owner_id !== d.user.id) return socket.emit("toast", "Only the DM can add tokens that aren't your character");
       }
+      // Adding several heroes "in the middle of the view" used to stack them on one square: step aside to the nearest free square instead.
+      const newSize = Math.min(6, Math.max(0.25, Number(p.size) || 1));
+      let nx = Number(p.x) || 0, ny = Number(p.y) || 0;
+      const mp = one("SELECT width, height, grid_size, grid_offset_x, grid_offset_y FROM maps WHERE id = ?", c.active_map_id);
+      if (mp && mp.width && mp.height) {
+        const g = mp.grid_size || 70;
+        const taken = (all("SELECT x, y, size FROM tokens WHERE map_id = ?", c.active_map_id) as Row[]).map((t) => ({ x: Number(t.x), y: Number(t.y), size: Number(t.size) || 1 }));
+        if (taken.some((t) => Math.abs(t.x - nx) < g / 4 && Math.abs(t.y - ny) < g / 4)) {
+          const [spot] = freeSpots({ count: 1, size: newSize, grid: g, offX: mp.grid_offset_x || 0, offY: mp.grid_offset_y || 0, cx: nx, cy: ny, width: mp.width, height: mp.height, taken });
+          if (spot) { nx = spot.x; ny = spot.y; }
+        }
+      }
       run(
         "INSERT INTO tokens (map_id, name, x, y, size, color, image_url, character_id, controlled_by, hidden, hp, max_hp) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
         c.active_map_id,
         String(p.name ?? "Token").slice(0, 60),
-        Number(p.x) || 0,
-        Number(p.y) || 0,
-        Math.min(6, Math.max(0.25, Number(p.size) || 1)),
+        nx,
+        ny,
+        newSize,
         typeof p.color === "string" ? p.color.slice(0, 20) : "#c0392b",
         typeof p.imageUrl === "string" && p.imageUrl.startsWith("/uploads/") ? p.imageUrl : null,
         characterId,
@@ -563,6 +575,11 @@ export function initRealtime(server: HttpServer) {
       if (!d.isDM && p.tokenId != null) {
         const own = tokenOnActiveMap(Number(p.tokenId), d.campaignId);
         p.tokenId = own && canMoveToken(own, d) ? own.id : null;
+      }
+      // A player who leaves the name blank joins as their own character
+      if (!d.isDM && (p.op === "roll" || p.op === "add") && !String(p.name ?? "").trim()) {
+        const mine = one("SELECT data FROM characters WHERE campaign_id = ? AND owner_id = ? AND status = 'approved' ORDER BY id LIMIT 1", d.campaignId, d.user.id);
+        p.name = (mine && parseJSON<{ name?: string }>(mine.data, {}).name) || d.user.display_name;
       }
       if (p.op === "roll") {
         // Server rolls initiative so nobody can fudge it: d20 + bonus, posted to chat too.

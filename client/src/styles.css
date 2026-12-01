@@ -300,7 +300,8 @@ button.big { min-height: 40px; font-size: 15px; }
   .table-layout:has(.side :is(input:not([type="checkbox"]), textarea, select):focus) { grid-template-rows: minmax(0, 0.4fr) minmax(0, 1.6fr); }
   /* Every die stays visible (the d20 matters most); the secret-roll box gets its own row below them */
   .dice-bar { flex-wrap: wrap; padding-bottom: 4px; gap: 4px; }
-  .dice-bar button { min-height: 40px; min-width: 40px; padding: 4px 6px; }
+  .dice-bar > button { min-height: 40px; min-width: 0; flex: 1 1 auto; padding: 4px 4px; }
+  .dice-bar .dice-opts button { min-height: 40px; min-width: 40px; padding: 4px 6px; }
   .dice-bar .dice-opts { flex: 1 0 100%; margin-left: 0; justify-content: space-between; }
 }
 
@@ -531,9 +532,10 @@ table.list.stats-table td:not(:first-child), table.list.stats-table th:not(:firs
 
 /* ----- big moments and the your-turn nudge ----- */
 .moment-slot { position: fixed; top: 64px; left: 0; right: 0; z-index: 150; display: flex; justify-content: center; pointer-events: none; padding: 0 12px; }
-.moment-banner { pointer-events: auto; font-family: Cinzel, serif; font-size: 18px; padding: 10px 20px; min-height: 40px; border-radius: 24px; background: #231d17; border: 2px solid var(--gold); color: var(--text); box-shadow: 0 6px 24px #000c, 0 0 20px #c79a3b55; animation: moment-in .4s cubic-bezier(.2,.9,.3,1.3); }
+.moment-banner { pointer-events: auto; font-family: Cinzel, serif; font-size: 18px; padding: 10px 20px; min-height: 40px; border-radius: 24px; background: #231d17; border: 2px solid var(--gold); color: var(--text); box-shadow: 0 6px 24px #000c, 0 0 20px #c79a3b55; max-width: 100%; box-sizing: border-box; text-align: center; animation: moment-in .4s cubic-bezier(.2,.9,.3,1.3); }
 .moment-banner.fall { border-color: var(--red); box-shadow: 0 6px 24px #000c, 0 0 20px #b3392b66; }
 .moment-banner.victory { font-size: 20px; }
+@media (max-width: 480px) { .moment-banner, .moment-banner.victory { font-size: 15px; padding: 8px 14px; } }
 @keyframes moment-in { from { opacity: 0; transform: translateY(-16px) scale(.9); } to { opacity: 1; transform: none; } }
 body.your-turn::after { content: ""; position: fixed; inset: 0; z-index: 140; pointer-events: none; border: 4px solid var(--gold); box-shadow: inset 0 0 40px #c79a3b88; animation: turn-pulse 1s ease-in-out 4; }
 @keyframes turn-pulse { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }

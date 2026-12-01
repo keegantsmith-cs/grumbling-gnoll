@@ -74,3 +74,23 @@ test("on the live table, added monsters avoid the hero standing in the middle", 
   assert.equal(toks.length, 7);
   for (let i = 0; i < toks.length; i++) for (let j = i + 1; j < toks.length; j++) assert.ok(!overlaps(toks[i], toks[j], g), `${toks[i].name} overlaps ${toks[j].name}`);
 });
+
+test("adding several heroes in the middle of the view puts each on its own square", async () => {
+  await call("POST", "/login", { username: "keegan", password: "password1" });
+  const cid = (await call("POST", "/campaigns", { name: "P2", rulesVersion: "2014" })).data.id;
+  const mapId = (await call("POST", `/campaigns/${cid}/maps/generate`, { cols: 30, rows: 24, seed: 5, rooms: 6, theme: "stone", name: "Hall" })).data.id;
+  await call("POST", `/campaigns/${cid}/active-map`, { mapId });
+  const s = ioClient(`http://localhost:${PORT}`, { extraHeaders: { cookie }, transports: ["websocket"], forceNew: true });
+  let map: any;
+  s.on("map", (m) => { map = m; });
+  await new Promise<void>((ok) => s.on("connect", () => ok()));
+  s.emit("join", cid);
+  for (let i = 0; i < 100 && !map; i++) await new Promise((r) => setTimeout(r, 50));
+  const g = map.gridSize || 70;
+  for (const name of ["A", "B", "C"]) s.emit("token:add", { name, x: map.width / 2, y: map.height / 2, size: 1 });
+  for (let i = 0; i < 100 && map.tokens.length < 3; i++) await new Promise((r) => setTimeout(r, 50));
+  s.close();
+  const toks = map.tokens.map((t: any) => ({ x: t.x, y: t.y, size: t.size || 1 }));
+  assert.equal(toks.length, 3);
+  for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) assert.ok(!overlaps(toks[i], toks[j], g), "heroes stacked on one square");
+});

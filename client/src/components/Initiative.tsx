@@ -44,12 +44,12 @@ export function InitiativePanel({ campaign, live }: { campaign: Campaign; live: 
       <h3 style={{ marginBottom: 6 }}>{dm ? "Add to the turn order" : "Join the turn order"}</h3>
       <form onSubmit={(e) => {
         e.preventDefault();
-        if (!f.name.trim()) return;
+        if (dm && !f.name.trim()) return;
         if (f.init !== "") emit({ op: "add", name: f.name, init: Number(f.init), hidden: f.hidden });
         else emit({ op: "roll", name: f.name, bonus: Number(f.bonus) || 0, hidden: f.hidden });
         setF({ ...f, name: "", init: "", bonus: "" });
       }}>
-        <label>Name<input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder={dm ? "Goblin 1" : "Your character"} /></label>
+        <label>Name<input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder={dm ? "Goblin 1" : "Leave blank to use your character"} /></label>
         <div className="row">
           <label className="grow">Roll with bonus<input type="number" value={f.bonus} onChange={(e) => setF({ ...f, bonus: e.target.value })} placeholder="+2" /></label>
           <label className="grow">or enter result<input type="number" value={f.init} onChange={(e) => setF({ ...f, init: e.target.value })} /></label>
