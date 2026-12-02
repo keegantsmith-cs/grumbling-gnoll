@@ -4,7 +4,10 @@
 set -euo pipefail
 APP_DIR=/opt/grumbling-gnoll
 LOCAL=/var/backups/grumbling-gnoll
+# Backups contain the whole database (password hashes, webhook URLs): only root may read them
+umask 077
 mkdir -p "$LOCAL"
+chmod 700 "$LOCAL"
 FILE="$LOCAL/backup-$(date +%F).tar.gz"
 cd "$APP_DIR"
 DATA_DIR="$APP_DIR/data" node scripts/backup.mjs "$FILE"

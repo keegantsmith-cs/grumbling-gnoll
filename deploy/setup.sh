@@ -22,7 +22,7 @@ fi
 
 echo "==> Installing system packages"
 apt-get update -y
-apt-get install -y curl git build-essential poppler-utils rclone debian-keyring debian-archive-keyring apt-transport-https ufw
+apt-get install -y curl git build-essential poppler-utils rclone debian-keyring debian-archive-keyring apt-transport-https ufw unattended-upgrades fail2ban
 
 if ! command -v node >/dev/null || [ "$(node -p 'process.versions.node.split(".")[0]')" -lt 20 ]; then
   echo "==> Installing Node.js 22"
@@ -49,6 +49,7 @@ if [ ! -f "$APP_DIR/.env" ]; then
   cp "$APP_DIR/.env.example" "$APP_DIR/.env"
   echo "    Created $APP_DIR/.env (add your Anthropic API key there later)"
 fi
+chmod 600 "$APP_DIR/.env"
 # Let Discord messages link back to the site
 if grep -q '^PUBLIC_URL=' "$APP_DIR/.env"; then
   sed -i "s#^PUBLIC_URL=.*#PUBLIC_URL=https://$DOMAIN#" "$APP_DIR/.env"
@@ -60,19 +61,17 @@ chown -R gnoll:gnoll "$APP_DIR"
 echo "==> Installing and building (takes a minute)"
 sudo -u gnoll bash -c "cd $APP_DIR && npm ci && npm run build"
 
-echo "==> Starting the app as a service"
+echo "==> Starting the app as a service (memory limit and sandbox are added by harden.sh below)"
 sed "s|__APP_DIR__|$APP_DIR|" "$APP_DIR/deploy/grumbling-gnoll.service" > /etc/systemd/system/grumbling-gnoll.service
 echo '* * * * * root /bin/bash '"$APP_DIR"'/deploy/healthcheck.sh' > /etc/cron.d/grumbling-gnoll-health
 systemctl daemon-reload
 systemctl enable --now grumbling-gnoll
 
 echo "==> Configuring HTTPS for $DOMAIN"
+# A plain starting config; harden.sh then replaces it with the one that adds security headers
 cat > /etc/caddy/Caddyfile <<CADDY
 $DOMAIN {
-  encode gzip
-  request_body {
-    max_size 300MB
-  }
+  encode zstd gzip
   reverse_proxy localhost:3000
 }
 CADDY
@@ -91,6 +90,10 @@ cat > /etc/cron.daily/grumbling-gnoll-backup <<'CRON'
 CRON
 chmod +x /etc/cron.daily/grumbling-gnoll-backup
 
+echo "==> Safety settings: automatic security updates, blocking SSH guessing, service sandbox, web security headers, file permissions"
+bash "$APP_DIR/deploy/harden.sh" all || echo "    (Some safety steps did not finish. Run: bash $APP_DIR/deploy/harden.sh status)"
+
 echo
 echo "All done! Open https://$DOMAIN in your browser and create the first account (that's the DM/admin)."
 echo "To turn on the AI: nano $APP_DIR/.env  (set ANTHROPIC_API_KEY=...), then: systemctl restart grumbling-gnoll"
+echo "Optional, once you are sure you can log in with an SSH key: bash $APP_DIR/deploy/harden.sh ssh   (turns off password logins)"

@@ -13,6 +13,9 @@ cat /var/log/grumbling-gnoll-health.log
 ```
 If that log says the disk is nearly full, delete old backups (`/var/backups/grumbling-gnoll`) or unused maps.
 
+## 1b. Server safety (once, 15 minutes, not on game day)
+Follow **docs/server-safety.md** one block at a time: automatic security updates, blocking SSH guessing, a memory limit and sandbox for the site, web security headers, private backup files, and (optional) SSH keys only. Afterwards `bash /opt/grumbling-gnoll/deploy/harden.sh status` should show every line `[on]`. If it says the server wants a restart, run `reboot` on a quiet day, then check the site comes back.
+
 ## 2. With your real API key (about 30 minutes)
 None of these were run against the real AI. Note the cost shown in **Account → AI settings** after each, and make sure your monthly limit is one you like.
 - [ ] **AI Assistant:** ask for an NPC, a rules question and a scene. Try Share, Save NPC, Save as note.
