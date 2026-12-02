@@ -1,6 +1,6 @@
 # Before game night (December 15): final checklist
 
-A short list of what only you can check: with your real API key, and on a real phone and tablet. Everything else has been tested by computer (281 automated checks, several full pretend game nights in a browser, and a pretend table of 10 people). Do this a week ahead so there's time to fix surprises, and tell me anything odd.
+A short list of what only you can check: with your real API key, and on a real phone and tablet. Everything else has been tested by computer (296 automated checks, several full pretend game nights in a browser, and a pretend table of 10 people). Do this a week ahead so there's time to fix surprises, and tell me anything odd.
 
 ## 1. Update the site (2 minutes)
 ```bash
@@ -15,6 +15,10 @@ If that log says the disk is nearly full, delete old backups (`/var/backups/grum
 
 ## 1b. Server safety (once, 15 minutes, not on game day)
 Follow **docs/server-safety.md** one block at a time: automatic security updates, blocking SSH guessing, a memory limit and sandbox for the site, web security headers, private backup files, and (optional) SSH keys only. Afterwards `bash /opt/grumbling-gnoll/deploy/harden.sh status` should show every line `[on]`. If it says the server wants a restart, run `reboot` on a quiet day, then check the site comes back.
+
+## 1c. Two things to know from the security review
+- [ ] **Anyone who signs up with a valid invite can create their own campaign** and use the AI on your monthly budget (up to your cap). Fine for friends; if you'd rather only you can, tell me and it's a one-line change. Keep your monthly limit in **Account → AI settings** at a number you're happy with.
+- [ ] **Never open port 3000 in the DigitalOcean firewall.** Only 22, 80 and 443 should be open (the setup script does this on the server itself; check the DigitalOcean "Networking → Firewalls" page too if you made one).
 
 ## 2. With your real API key (about 30 minutes)
 None of these were run against the real AI. Note the cost shown in **Account → AI settings** after each, and make sure your monthly limit is one you like.
