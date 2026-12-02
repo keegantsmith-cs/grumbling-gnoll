@@ -84,7 +84,11 @@ app.use(
 // The built website (npm run build) is served in production
 const dist = path.resolve("dist");
 if (fs.existsSync(dist)) {
-  app.use(express.static(dist, { index: false }));
+  // Built files have a fingerprint in their name (a new build = a new name), so browsers can keep them for good
+  // instead of asking the server "has this changed?" for every file on every visit.
+  app.use(express.static(dist, { index: false, setHeaders: (res, file) => {
+    if (file.includes(`${path.sep}assets${path.sep}`)) res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+  } }));
   app.get("/{*path}", (_req, res) => res.sendFile(path.join(dist, "index.html")));
 }
 

@@ -1,24 +1,13 @@
-import { useEffect, useRef } from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
 import { go, useLoad, useStatus } from "../hooks";
 import { useCampaignSocket } from "../socket";
 import { TableView } from "./Table";
 import { CharactersTab } from "./Characters";
-import { Approvals } from "./Approvals";
-import { MapsTab } from "./Maps";
-import { Compendium } from "./Compendium";
-import { Assistant } from "./Assistant";
-import { Converter } from "./Converter";
-import { Settings } from "./Settings";
-import { Adventures } from "./Adventures";
-import { Help } from "./Help";
 import { HelpBanner } from "../components/HelpBanner";
 import { DiceTray } from "../components/DiceTray";
 import { VoiceButton } from "../components/VoiceButton";
 import { AmbienceControl } from "../components/AmbienceControl";
-import { AmbienceTab } from "../components/AmbienceTab";
-import { HandoutOverlay, HandoutsTab } from "../components/Handouts";
-import { LootTab } from "../components/Loot";
-import { Tonight } from "./Tonight";
+import { HandoutOverlay } from "../components/Handouts";
 import { NightOverlay } from "../components/LastOrders";
 import { PreviouslyOn } from "../components/PreviouslyOn";
 import { SuspenseOverlay } from "../components/Suspense";
@@ -26,8 +15,22 @@ import { BreakBanner } from "../components/Break";
 import { MugLayer } from "../components/Toasts";
 import { SceneCardOverlay } from "../components/SceneCard";
 import { MomentBanner, useMoments } from "../moments";
-import { History } from "./History";
-import { NoticeBoard } from "../components/NoticeBoard";
+
+// The pages other than the table are fetched the first time someone opens them, so the table (and the login) load faster.
+const Approvals = lazy(() => import("./Approvals").then((m) => ({ default: m.Approvals })));
+const MapsTab = lazy(() => import("./Maps").then((m) => ({ default: m.MapsTab })));
+const Compendium = lazy(() => import("./Compendium").then((m) => ({ default: m.Compendium })));
+const Assistant = lazy(() => import("./Assistant").then((m) => ({ default: m.Assistant })));
+const Converter = lazy(() => import("./Converter").then((m) => ({ default: m.Converter })));
+const Settings = lazy(() => import("./Settings").then((m) => ({ default: m.Settings })));
+const Adventures = lazy(() => import("./Adventures").then((m) => ({ default: m.Adventures })));
+const Help = lazy(() => import("./Help").then((m) => ({ default: m.Help })));
+const AmbienceTab = lazy(() => import("../components/AmbienceTab").then((m) => ({ default: m.AmbienceTab })));
+const HandoutsTab = lazy(() => import("../components/Handouts").then((m) => ({ default: m.HandoutsTab })));
+const LootTab = lazy(() => import("../components/Loot").then((m) => ({ default: m.LootTab })));
+const Tonight = lazy(() => import("./Tonight").then((m) => ({ default: m.Tonight })));
+const History = lazy(() => import("./History").then((m) => ({ default: m.History })));
+const NoticeBoard = lazy(() => import("../components/NoticeBoard").then((m) => ({ default: m.NoticeBoard })));
 
 export interface Campaign {
   id: number; name: string; description: string; rulesVersion: "2014" | "2024"; showMonsterResults: boolean; bardLines: boolean; announceArrivals: boolean; dmUserId: number; dmName: string;
@@ -110,6 +113,7 @@ export function CampaignPage({ id, tab, sub }: { id: number; tab: string; sub?: 
         <TableView campaign={campaign} live={live} />
       ) : (
         <div className="page">
+          <Suspense fallback={<div className="muted">Loading...</div>}>
           {tab === "tonight" && dm && <Tonight campaign={campaign} changed={live.changed} live={live} />}
           {tab === "ambience" && dm && <AmbienceTab campaign={campaign} />}
           {tab === "handouts" && dm && <HandoutsTab campaign={campaign} />}
@@ -125,6 +129,7 @@ export function CampaignPage({ id, tab, sub }: { id: number; tab: string; sub?: 
           {tab === "convert" && dm && <Converter campaign={campaign} changed={live.changed} />}
           {tab === "settings" && <Settings campaign={campaign} reload={reload} />}
           {tab === "help" && <Help campaign={campaign} />}
+          </Suspense>
         </div>
       )}
     </>
