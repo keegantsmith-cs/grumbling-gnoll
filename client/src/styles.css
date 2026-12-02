@@ -654,3 +654,11 @@ button.big { font-size: 18px; padding: 10px 22px; min-height: 44px; }
 .notice-body { font-size: 14px; overflow-wrap: anywhere; }
 .notice-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 4px; }
 .notice-form { margin: 10px 0; }
+
+/* Hero legend */
+.legend-card { margin-bottom: 12px; }
+.legend-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-top: 8px; }
+.legend-tile { display: flex; flex-direction: column; align-items: center; text-align: center; background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 8px 6px; }
+.legend-icon { font-size: 20px; }
+.legend-value { font-family: Cinzel, serif; font-size: 22px; color: var(--gold); }
+.legend-label { font-size: 12px; }
