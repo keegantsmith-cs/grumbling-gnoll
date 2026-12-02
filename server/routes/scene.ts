@@ -63,7 +63,7 @@ sceneRoutes.post("/campaigns/:id/suspense/roll", (req, res) => {
   const s = parseJSON<any>(one("SELECT suspense FROM campaigns WHERE id = ?", id)?.suspense, {});
   if (!s.id || s.status !== "waiting" || !suspenseState(id)) throw new HttpError(409, "No roll is waiting right now");
   if (!isDM && s.ownerUserId !== req.user!.id) throw new HttpError(403, "This roll is for someone else");
-  const ch = one("SELECT data FROM characters WHERE id = ?", s.characterId);
+  const ch = one("SELECT data FROM characters WHERE id = ? AND campaign_id = ?", s.characterId, id);
   if (!ch) throw new HttpError(404, "That hero is gone");
   const { name, bonus } = checkFor(parseJSON(ch.data, {}), campaign.rules_version, s.kind, s.key);
   const label = `${s.hero}: ${name}`;
