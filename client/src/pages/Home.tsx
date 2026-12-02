@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "../api";
 import { activate, go, useLoad, useStatus } from "../hooks";
 import { classSummary, totalLevel } from "../../../shared/character";
@@ -11,6 +11,18 @@ export function Home() {
   const { status } = useStatus();
   const campaigns = useLoad<any[]>("/campaigns");
   const chars = useLoad<any[]>("/characters");
+  // As the DM you also see the other players' characters in the campaigns you run
+  const [partyChars, setPartyChars] = useState<any[]>([]);
+  const dmCampaignIds = (campaigns.data ?? []).filter((c) => c.isDM).map((c) => c.id).join(",");
+  useEffect(() => {
+    let live = true;
+    Promise.all(dmCampaignIds.split(",").filter(Boolean).map((id) => api.get<any[]>(`/characters?campaignId=${id}`).catch(() => [] as any[])))
+      .then((lists) => { if (live) setPartyChars(lists.flat().filter((c) => c.ownerId !== status.user?.id)); });
+    return () => { live = false; };
+  }, [dmCampaignIds, chars.data, status.user?.id]);
+  const norm = (n: string) => String(n).trim().toLowerCase();
+  const sameName = new Map<string, string>();
+  for (const c of [...(chars.data ?? []), ...partyChars]) if (c.campaignId) sameName.set(norm(c.name), c.campaignName);
   const [form, setForm] = useState({ name: "", description: "", rulesVersion: "2014" });
   const [error, setError] = useState("");
   const [creating, setCreating] = useState(false);
@@ -83,7 +95,7 @@ export function Home() {
       <p className="muted">Characters you make here start out "not in a campaign". Open a campaign's Characters tab to make one for that table (the DM approves those), or bring one of these in later.</p>
       {chars.data?.length === 0 && <div className="empty"><b>No characters yet.</b><br />Press "Create step by step" and the site walks you through it.</div>}
       {[
-        { title: "In a campaign", rows: chars.data?.filter((c) => c.campaignId) ?? [] },
+        { title: "In a campaign", rows: [...(chars.data?.filter((c) => c.campaignId) ?? []), ...partyChars].sort((a, b) => String(a.campaignName).localeCompare(String(b.campaignName)) || a.name.localeCompare(b.name)) },
         { title: "Not in a campaign", rows: chars.data?.filter((c) => !c.campaignId) ?? [] },
       ].filter((g) => g.rows.length).map((g) => (
         <div key={g.title} style={{ marginBottom: 16 }}>
@@ -93,7 +105,8 @@ export function Home() {
             <tbody>
               {g.rows.map((c) => (
                 <tr key={c.id} className="clickable" aria-label={`Open ${c.name}`} {...activate(() => go(`character/${c.id}`))}>
-                  <td>{c.name}</td>
+                  <td>{c.name}{c.ownerId !== status.user?.id && <div className="muted" style={{ fontSize: 12 }}>Played by {c.ownerName}</div>}
+                    {!c.campaignId && sameName.get(norm(c.name)) && <div className="muted" style={{ fontSize: 12 }}>Same name as a character in {sameName.get(norm(c.name))}: probably an older copy</div>}</td>
                   <td>Level {totalLevel(c.data)} {classSummary(c.data)}</td>
                   <td>{c.campaignName ? <span className="pill">🏰 {c.campaignName}</span> : <span className="muted">Not in a campaign</span>}</td>
                   <td><StatusPill c={c} /></td>
