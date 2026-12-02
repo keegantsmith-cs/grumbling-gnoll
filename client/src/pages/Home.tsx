@@ -80,21 +80,29 @@ export function Home() {
       {scanning && <ScanSheet onCancel={() => setScanning(false)} onDone={(id) => go(`character/${id}`)} />}
       {aiMaker && <AiCharacter rules="2014" onCancel={() => setAiMaker(false)} onDone={(id) => go(`character/${id}`)} />}
       {wizard && <CharacterWizard rules="2014" onCancel={() => setWizard(false)} onDone={(id) => go(`character/${id}`)} />}
-      <p className="muted">Characters made here aren't in any campaign yet. Open a campaign's Characters tab to make one for that table (the DM approves those), or bring one of these in later.</p>
+      <p className="muted">Characters you make here start out "not in a campaign". Open a campaign's Characters tab to make one for that table (the DM approves those), or bring one of these in later.</p>
       {chars.data?.length === 0 && <div className="empty"><b>No characters yet.</b><br />Press "Create step by step" and the site walks you through it.</div>}
-      {!!chars.data?.length && <table className="list responsive">
-        <thead><tr><th>Name</th><th>Class</th><th>Campaign</th><th>Status</th></tr></thead>
-        <tbody>
-          {chars.data?.map((c) => (
-            <tr key={c.id} className="clickable" aria-label={`Open ${c.name}`} {...activate(() => go(`character/${c.id}`))}>
-              <td>{c.name}</td>
-              <td>Level {totalLevel(c.data)} {classSummary(c.data)}</td>
-              <td>{c.campaignName ?? <span className="muted">none</span>}</td>
-              <td><StatusPill c={c} /></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>}
+      {[
+        { title: "In a campaign", rows: chars.data?.filter((c) => c.campaignId) ?? [] },
+        { title: "Not in a campaign", rows: chars.data?.filter((c) => !c.campaignId) ?? [] },
+      ].filter((g) => g.rows.length).map((g) => (
+        <div key={g.title} style={{ marginBottom: 16 }}>
+          <h3 style={{ margin: "12px 0 6px" }}>{g.title} <span className="muted" style={{ fontWeight: 400 }}>({g.rows.length})</span></h3>
+          <table className="list responsive">
+            <thead><tr><th>Name</th><th>Class</th><th>Campaign</th><th>Status</th></tr></thead>
+            <tbody>
+              {g.rows.map((c) => (
+                <tr key={c.id} className="clickable" aria-label={`Open ${c.name}`} {...activate(() => go(`character/${c.id}`))}>
+                  <td>{c.name}</td>
+                  <td>Level {totalLevel(c.data)} {classSummary(c.data)}</td>
+                  <td>{c.campaignName ? <span className="pill">🏰 {c.campaignName}</span> : <span className="muted">Not in a campaign</span>}</td>
+                  <td><StatusPill c={c} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ))}
 
       {!!status.user?.is_admin && <Invites />}
     </div>
