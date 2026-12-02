@@ -13,11 +13,21 @@ export function hashPassword(password: string): string {
 
 export function verifyPassword(password: string, stored: string): boolean {
   const [scheme, saltHex, hashHex] = stored.split("$");
-  if (scheme !== "scrypt" || !saltHex || !hashHex) return false;
+  if (scheme !== "scrypt" || !saltHex || !hashHex || password.length > MAX_PASSWORD) return false;
   const expected = Buffer.from(hashHex, "hex");
   const actual = crypto.scryptSync(password, Buffer.from(saltHex, "hex"), expected.length);
   return crypto.timingSafeEqual(expected, actual);
 }
+
+/** Passwords are stored as a slow one-way scramble; very long ones are refused so nobody can tie the server up with them. */
+export const MAX_PASSWORD = 200;
+
+/** Forget sessions that have run out (otherwise the table only ever grows). */
+export function purgeExpiredSessions() {
+  run("DELETE FROM sessions WHERE expires_at <= ?", Date.now());
+}
+purgeExpiredSessions();
+setInterval(() => { try { purgeExpiredSessions(); } catch { /* try again next hour */ } }, 3600e3).unref();
 
 export function createSession(userId: number): string {
   const token = crypto.randomBytes(32).toString("hex");
