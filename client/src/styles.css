@@ -634,3 +634,9 @@ button.big { font-size: 18px; padding: 10px 22px; min-height: 44px; }
 @keyframes scene-rise { from { opacity: 0; transform: translateY(14px); letter-spacing: .2em; } to { opacity: 1; transform: none; } }
 @keyframes scene-rule { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @media (prefers-reduced-motion: reduce) { .scene-card { animation: scene-fade 6.5s linear forwards; } .scene-title, .scene-sub, .scene-rule { animation: none; } @keyframes scene-fade { 0%, 90% { opacity: 1; } 100% { opacity: 0; } } }
+
+/* Pull up a chair */
+.chat-msg.arrival { background: transparent; color: var(--muted, #b8a98a); font-style: italic; font-size: 13px; padding: 2px 8px; text-align: center; }
+.here-list { display: flex; flex-wrap: wrap; gap: 6px 8px; }
+.here-chip { border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 13px; }
+.here-chip.out { opacity: .65; }

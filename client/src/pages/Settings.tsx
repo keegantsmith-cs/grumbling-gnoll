@@ -7,7 +7,7 @@ import { Recaps } from "../components/Recaps";
 export function Settings({ campaign, reload }: { campaign: Campaign; reload: () => void }) {
   const { toast } = useStatus();
   const users = useLoad<any[]>(campaign.isDM ? "/users" : null);
-  const [f, setF] = useState({ name: campaign.name, description: campaign.description, rulesVersion: campaign.rulesVersion, showMonsterResults: campaign.showMonsterResults, bardLines: campaign.bardLines, dmNotes: campaign.dmNotes ?? "" });
+  const [f, setF] = useState({ name: campaign.name, description: campaign.description, rulesVersion: campaign.rulesVersion, showMonsterResults: campaign.showMonsterResults, bardLines: campaign.bardLines, announceArrivals: campaign.announceArrivals, dmNotes: campaign.dmNotes ?? "" });
 
   if (!campaign.isDM) {
     return (
@@ -53,6 +53,10 @@ export function Settings({ campaign, reload }: { campaign: Campaign; reload: () 
         <label className="inline" style={{ marginBottom: 10 }}>
           <input type="checkbox" checked={f.bardLines} onChange={(e) => setF({ ...f, bardLines: e.target.checked })} />
           <span>🎻 <b>The Bard's line</b>: after a natural 20, a hero going down, or a fight won, the house bard sings one short line in chat. Uses the AI (the cheapest model, a fraction of a cent each, at most one a minute and eight a night). It is told only the hero's name and what happened, never your notes or monsters. Off by default.</span>
+        </label>
+        <label className="inline" style={{ marginBottom: 10 }}>
+          <input type="checkbox" checked={f.announceArrivals} onChange={(e) => setF({ ...f, announceArrivals: e.target.checked })} />
+          <span>🚪 <b>Pull up a chair</b>: a soft door chime and "Sam has arrived." in the chat when someone joins the table. Players can also mute sounds for themselves.</span>
         </label>
         <label>Description (players see this)<textarea value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></label>
         <label>
