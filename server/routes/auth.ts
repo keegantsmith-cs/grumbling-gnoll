@@ -1,10 +1,11 @@
 import crypto from "node:crypto";
 import { Router } from "express";
 import { all, one, run } from "../db.ts";
-import { COOKIE, createSession, hashPassword, newInviteCode, requireAdmin, requireUser, setSessionCookie, verifyPassword } from "../auth.ts";
+import { COOKIE, MAX_PASSWORD, createSession, hashPassword, newInviteCode, requireAdmin, requireUser, setSessionCookie, verifyPassword } from "../auth.ts";
 import { HttpError } from "../helpers.ts";
 import { checkLimit, clearLimit, hit } from "../ratelimit.ts";
 import { AI_MODEL, aiEnabled } from "../ai.ts";
+import { disconnectSockets } from "../realtime.ts";
 
 export const authRoutes = Router();
 
@@ -20,6 +21,7 @@ authRoutes.post("/register", (req, res) => {
   if (typeof username !== "string" || !/^[a-zA-Z0-9_.-]{3,30}$/.test(username))
     throw new HttpError(400, "Username must be 3-30 letters, numbers, dots, dashes or underscores");
   if (typeof password !== "string" || password.length < 8) throw new HttpError(400, "Password must be at least 8 characters");
+  if (password.length > MAX_PASSWORD) throw new HttpError(400, `Password can be at most ${MAX_PASSWORD} characters`);
   const firstUser = one("SELECT COUNT(*) AS n FROM users")!.n === 0;
   let invite;
   if (!firstUser) {
@@ -59,7 +61,7 @@ authRoutes.post("/login", (req, res) => {
 
 authRoutes.post("/logout", (req, res) => {
   const token = req.cookies?.[COOKIE];
-  if (token) run("DELETE FROM sessions WHERE token = ?", token);
+  if (token) { run("DELETE FROM sessions WHERE token = ?", token); disconnectSockets((d) => d.token === token); }
   res.clearCookie(COOKIE);
   res.json({ ok: true });
 });
@@ -70,9 +72,11 @@ authRoutes.post("/me/password", requireUser, (req, res) => {
   checkLimit(`pw:${u.id}`, 8, 15 * 60e3);
   if (!verifyPassword(String(current ?? ""), u.pass_hash)) { hit(`pw:${u.id}`); throw new HttpError(400, "Current password is wrong"); }
   if (typeof next !== "string" || next.length < 8) throw new HttpError(400, "New password must be at least 8 characters");
+  if (next.length > MAX_PASSWORD) throw new HttpError(400, `Password can be at most ${MAX_PASSWORD} characters`);
   run("UPDATE users SET pass_hash = ? WHERE id = ?", hashPassword(next), u.id);
   // Log out everywhere else (e.g. a lost phone), but stay logged in here
   run("DELETE FROM sessions WHERE user_id = ? AND token != ?", u.id, String(req.cookies?.[COOKIE] ?? ""));
+  disconnectSockets((d) => d.user.id === u.id && d.token !== req.cookies?.[COOKIE]);
   res.json({ ok: true });
 });
 
@@ -139,7 +143,9 @@ authRoutes.get("/admin/backup", requireUser, requireAdmin, async (_req, res) => 
 authRoutes.post("/users/:id/reset-password", requireUser, requireAdmin, (req, res) => {
   const pw = String(req.body?.password ?? "");
   if (pw.length < 8) throw new HttpError(400, "Password must be at least 8 characters");
+  if (pw.length > MAX_PASSWORD) throw new HttpError(400, `Password can be at most ${MAX_PASSWORD} characters`);
   run("UPDATE users SET pass_hash = ? WHERE id = ?", hashPassword(pw), Number(req.params.id));
   run("DELETE FROM sessions WHERE user_id = ?", Number(req.params.id));
+  disconnectSockets((d) => d.user.id === Number(req.params.id));
   res.json({ ok: true });
 });

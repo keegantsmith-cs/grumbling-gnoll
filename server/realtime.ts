@@ -28,6 +28,7 @@ function parseCookie(header: string): Record<string, string> {
 
 export interface SocketData {
   user: Row;
+  token?: string;
   campaignId?: number;
   isDM?: boolean;
 }
@@ -299,14 +300,37 @@ export function tokenOnActiveMap(tokenId: number, campaignId: number) {
   );
 }
 
+/** Cut live connections (e.g. after a log out or a password reset) so a revoked session can't keep listening. */
+export function disconnectSockets(match: (d: SocketData) => boolean) {
+  if (!io) return;
+  for (const s of io.sockets.sockets.values()) if (match(s.data as SocketData)) s.disconnect(true);
+}
+
+/** Browsers always say which web page opened a connection: refuse pages from some other site (cross-site hijacking). */
+export function originAllowed(origin: string | undefined, host: string | undefined) {
+  if (!origin) return true; // not a browser page (or same-origin without the header)
+  try {
+    const o = new URL(origin);
+    if (o.host === host) return true;
+    return o.hostname === "localhost" || o.hostname === "127.0.0.1"; // local development
+  } catch { return false; }
+}
+
+const MAX_TOKENS_PER_MAP = 400;
+const MAX_INITIATIVE_ENTRIES = 100;
+
 export function initRealtime(server: HttpServer) {
-  io = new Server(server, { maxHttpBufferSize: 1e6 });
+  io = new Server(server, {
+    maxHttpBufferSize: 1e6,
+    allowRequest: (req, cb) => cb(null, originAllowed(req.headers.origin, req.headers.host)),
+  });
 
   io.use((socket, next) => {
     const cookies = parseCookie(socket.handshake.headers.cookie ?? "");
     const user = userFromToken(cookies[COOKIE]);
     if (!user) return next(new Error("Please log in"));
     (socket.data as SocketData).user = user;
+    (socket.data as SocketData).token = cookies[COOKIE];
     next();
   });
 
@@ -319,7 +343,23 @@ export function initRealtime(server: HttpServer) {
       console.error(e);
       socket.emit("toast", serverTroubleMessage(e)?.message ?? "Something went wrong. Please try again.");
     };
+    // Flood guard: one connection can't hammer the server (or fill the chat history) with hundreds of events.
+    let windowStart = Date.now(), seen = 0, chatSeen = 0, combatSeen = 0, warned = false;
+    const FLOOD = new Set(["chat", "roll"]);
+    const tooMany = (ev: string) => {
+      const now = Date.now();
+      if (now - windowStart > 5000) { windowStart = now; seen = 0; chatSeen = 0; combatSeen = 0; warned = false; }
+      seen++;
+      if (FLOOD.has(ev)) chatSeen++;
+      if (ev === "combat:roll") combatSeen++;
+      if (seen > 800 || chatSeen > 20 || combatSeen > 60) {
+        if (!warned) { warned = true; socket.emit("toast", "Slow down a little, too many messages at once."); }
+        return true;
+      }
+      return false;
+    };
     (socket as unknown as { on: typeof rawOn }).on = (ev, fn) => rawOn(ev, (...args: unknown[]) => {
+      if (tooMany(ev)) { const ack = args[args.length - 1]; if (typeof ack === "function") (ack as (r: unknown) => void)({ error: "Slow down a little." }); return; }
       try { const r = fn(...args); if (r && typeof (r as Promise<unknown>).catch === "function") (r as Promise<unknown>).catch(report); } catch (e) { report(e); }
     });
 
@@ -405,6 +445,7 @@ export function initRealtime(server: HttpServer) {
       if (!d.campaignId) return;
       const c = one("SELECT active_map_id FROM campaigns WHERE id = ?", d.campaignId)!;
       if (!c.active_map_id) return socket.emit("toast", "Pick a map to show first");
+      if ((one("SELECT COUNT(*) AS n FROM tokens WHERE map_id = ?", c.active_map_id)!.n as number) >= MAX_TOKENS_PER_MAP) return socket.emit("toast", "This map is full of tokens. Remove some first.");
       // Players may place a token for their own character only.
       let characterId: number | null = p.characterId ? Number(p.characterId) : null;
       if (!d.isDM) {
@@ -582,6 +623,7 @@ export function initRealtime(server: HttpServer) {
         const mine = one("SELECT data FROM characters WHERE campaign_id = ? AND owner_id = ? AND status = 'approved' ORDER BY id LIMIT 1", d.campaignId, d.user.id);
         p.name = (mine && parseJSON<{ name?: string }>(mine.data, {}).name) || d.user.display_name;
       }
+      if ((p.op === "roll" || p.op === "add") && state.entries.length >= MAX_INITIATIVE_ENTRIES) return socket.emit("toast", "The turn order is full.");
       if (p.op === "roll") {
         // Server rolls initiative so nobody can fudge it: d20 + bonus, posted to chat too.
         const bonus = Math.max(-10, Math.min(20, Math.round(Number(p.bonus) || 0)));

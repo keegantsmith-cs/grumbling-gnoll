@@ -21,6 +21,7 @@ const cookieParser = (await import("cookie-parser")).default;
 const { UPLOAD_DIR } = await import("./db.ts");
 const { attachUser } = await import("./auth.ts");
 const { errorHandler } = await import("./helpers.ts");
+const { checkLimit, hit } = await import("./ratelimit.ts");
 const { initRealtime } = await import("./realtime.ts");
 const { startDiscordScheduler } = await import("./discord.ts");
 const { authRoutes } = await import("./routes/auth.ts");
@@ -53,6 +54,15 @@ app.use(cookieParser());
 app.use(attachUser);
 const { rememberOrigin } = await import("./discord.ts");
 app.use((req, _res, next) => { if (req.user) rememberOrigin(`${req.protocol}://${req.get("host")}`); next(); });
+
+// Uploads fill the disk: each person may send a limited number of files per hour
+app.use("/api", (req, _res, next) => {
+  if (req.method === "POST" && req.user && /^multipart\/form-data/i.test(req.get("content-type") ?? "")) {
+    checkLimit(`upload:${req.user.id}`, 80, 3600e3);
+    hit(`upload:${req.user.id}`);
+  }
+  next();
+});
 
 app.get("/api/health", (_req, res) => res.json({ ok: true }));
 app.use("/api", authRoutes, campaignRoutes, characterRoutes, mapRoutes, compendiumRoutes, aiRoutes, adventureRoutes, srdRoutes, recapRoutes, statsRoutes, journalRoutes, ambienceRoutes, handoutRoutes, dashboardRoutes, lootRoutes, historyRoutes, nightRoutes, sceneRoutes, spotlightRoutes, toastRoutes, noticeRoutes, legendRoutes);
