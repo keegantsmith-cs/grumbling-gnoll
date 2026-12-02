@@ -479,6 +479,9 @@ CREATE TABLE IF NOT EXISTS recap_seen (
 // The Bard's line: an optional one-sentence AI flourish after big moments. Off until the DM turns it on.
 addColumn("campaigns", "bard_lines", "INTEGER NOT NULL DEFAULT 0");
 
+// Arrivals: a soft chime and "Sam has arrived" when someone joins the table. On by default, the DM can switch it off in Settings.
+addColumn("campaigns", "announce_arrivals", "INTEGER NOT NULL DEFAULT 1");
+
 // Suspense rolls (a roll the DM calls for, everyone watches), break time, and the spotlight
 addColumn("campaigns", "suspense", "TEXT NOT NULL DEFAULT '{}'");
 addColumn("campaigns", "break_state", "TEXT NOT NULL DEFAULT '{}'");
@@ -493,6 +496,29 @@ CREATE TABLE IF NOT EXISTS toasts (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_toasts ON toasts(campaign_id, created_at);
+`);
+
+// Tavern notice board: rumours, quests and notices the DM posts. A notice stays a hidden draft (DM only) until the DM posts it.
+db.exec(`
+CREATE TABLE IF NOT EXISTS notices (
+  id INTEGER PRIMARY KEY,
+  campaign_id INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL DEFAULT 'notice',      -- rumour | quest | notice
+  title TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL DEFAULT '',
+  posted INTEGER NOT NULL DEFAULT 0,        -- 0 = hidden draft (DM only), 1 = on the board for the party
+  done INTEGER NOT NULL DEFAULT 0,          -- a finished quest or an old rumour
+  posted_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_notices ON notices(campaign_id, posted);
+-- which heroes have pinned a notice to their journal (so it isn't pinned twice)
+CREATE TABLE IF NOT EXISTS notice_pins (
+  notice_id INTEGER NOT NULL REFERENCES notices(id) ON DELETE CASCADE,
+  character_id INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+  journal_id INTEGER NOT NULL,
+  PRIMARY KEY (notice_id, character_id)
+);
 `);
 
 // Scene cards: a title card the DM shows when the story moves to a new place or time (optionally switching the music)

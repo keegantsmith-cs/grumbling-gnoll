@@ -13,7 +13,7 @@ import { CallRollButton } from "../components/Suspense";
 
 interface Dash {
   plan: string; notes: string; nextSessionAt: string | null; sessionNote: string; mapName: string | null; inFight: boolean;
-  party: { id: number; name: string; player: string; summary: string; hp: number; maxHp: number; tempHp: number; ac: number; passivePerception: number; conditions: string[]; concentrating: string; inspiration: boolean; deathSaves: { successes: number; failures: number } | null; gold: number }[];
+  party: { id: number; name: string; player: string; ownerId: number; summary: string; hp: number; maxHp: number; tempHp: number; ac: number; passivePerception: number; conditions: string[]; concentrating: string; inspiration: boolean; deathSaves: { successes: number; failures: number } | null; gold: number }[];
   encounters: { saved: { id: number; name: string; notes: string; monsters: string }[]; mapIdeas: { name: string; area: string; tactics: string; monsters: string }[] };
   journal: { id: number; title: string; kind: string; visibility: string; preview: string; createdAt: string; characterId: number; characterName: string }[];
   npcs: { id: number; name: string; blurb: string; playersCanSee: boolean }[];
@@ -59,6 +59,8 @@ export function Tonight({ campaign, changed, live }: { campaign: Campaign; chang
           <button className="small danger" disabled={!ambience.data!.now.playing} onClick={() => api.post(`/campaigns/${campaign.id}/ambience/stop`).then(() => ambience.reload())}>⏹ Stop</button>
         </div>
       )}
+
+      <WhoIsHere campaign={campaign} live={live} party={data.party} />
 
       <div className="col" style={{ marginBottom: 12, gap: 8 }}>
         <BreakControl campaignId={campaign.id} live={live} />
@@ -137,6 +139,29 @@ export function Tonight({ campaign, changed, live }: { campaign: Campaign; chang
           {!data.loot.length && <p className="muted">Nothing handed out yet. Use the 💰 Loot tab.</p>}
           {data.loot.map((l, i) => <div key={i} className="dash-item">{l.characterName}: {l.gp ? `${l.gp} gp` : ""}{l.gp && l.items.length ? " and " : ""}{l.items.join(", ")} <span className="muted">· {l.createdAt.slice(0, 10)}{l.note ? ` · ${l.note}` : ""}</span></div>)}
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** Who's at the table right now and who hasn't turned up yet. Worked out from the live "who's online" list; only the DM sees this page. */
+function WhoIsHere({ campaign, live, party }: { campaign: Campaign; live: CampaignSocket; party: Dash["party"] }) {
+  const players = campaign.members.filter((m) => m.role !== "dm" && m.id !== campaign.dmUserId);
+  if (!players.length) return <div className="card" style={{ marginBottom: 12 }}><b>🚪 Who's here</b><p className="muted" style={{ margin: "4px 0 0" }}>Nobody has been invited yet. Use <b>Invite players</b> on the Home page.</p></div>;
+  const here = new Set(live.presence.map((p) => p.id));
+  const heroOf = (uid: number) => party.filter((p) => p.ownerId === uid).map((p) => p.name).join(", ");
+  const rows = players.map((m) => ({ id: m.id, name: m.displayName, hero: heroOf(m.id), here: here.has(m.id) }));
+  const missing = rows.filter((r) => !r.here);
+  return (
+    <div className="card here-card" style={{ marginBottom: 12 }} aria-label="Who is here">
+      <div className="row"><b className="grow">🚪 Who's here</b><span className={`pill${missing.length ? " warn" : ""}`}>{rows.length - missing.length} of {rows.length} players</span></div>
+      <p className="muted" style={{ margin: "4px 0 6px", fontSize: 13 }}>{missing.length ? <>Still on their way: <b>{missing.map((r) => r.name).join(", ")}</b></> : "Everyone's pulled up a chair. Time to begin!"}</p>
+      <div className="here-list">
+        {rows.map((r) => (
+          <span key={r.id} className={`here-chip ${r.here ? "in" : "out"}`} title={r.here ? "At the table" : "Not here yet"}>
+            <span aria-hidden="true">{r.here ? "🟢" : "⚪"}</span> <b>{r.name}</b>{r.hero && <span className="muted"> · {r.hero}</span>}<span className="sr-only"> {r.here ? "is here" : "is not here yet"}</span>
+          </span>
+        ))}
       </div>
     </div>
   );

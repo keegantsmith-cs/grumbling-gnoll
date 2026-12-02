@@ -339,6 +339,7 @@ export function initRealtime(server: HttpServer) {
       socket.emit("break", breakState(d.campaignId));
       socket.emit("presence", presence(d.campaignId));
       socket.to(room(d.campaignId)).emit("presence", presence(d.campaignId));
+      announceArrival(d.campaignId, d.user.id, d.user.display_name, socket);
     });
 
     socket.on("disconnect", () => {
@@ -659,6 +660,24 @@ export function initRealtime(server: HttpServer) {
       if (p.op === "next" && state.entries.length) turnChanged(d.campaignId, { prev: prevEntry, prevRound, cur: state.entries[state.turn], round: state.round });
     });
   });
+}
+
+const arrivedAt = new Map<string, number>();
+/**
+ * "Sam has arrived": a live-only note (never saved in the chat history, so it can't disturb session history or stats) sent to the
+ * OTHER people at the table. Only campaign members are in the room, and presence already tells them who is online, so nothing new is revealed.
+ * Quiet when the DM has switched it off, when the person already has another tab open, and when a flaky connection bounces within 2 minutes.
+ */
+function announceArrival(campaignId: number, userId: number, name: string, socket: Socket) {
+  if (one("SELECT announce_arrivals AS a FROM campaigns WHERE id = ?", campaignId)?.a === 0) return;
+  let tabs = 0;
+  eachSocket(campaignId, (_s, d) => { if (d.user.id === userId) tabs++; });
+  if (tabs > 1) return;
+  const key = `${campaignId}:${userId}`, now = Date.now();
+  if (now - (arrivedAt.get(key) ?? 0) < 120_000) return;
+  arrivedAt.set(key, now);
+  if (arrivedAt.size > 500) for (const [k, t] of arrivedAt) if (now - t > 120_000) arrivedAt.delete(k);
+  socket.to(room(campaignId)).emit("arrived", { id: userId, name: userId === dmIdOf(campaignId) ? "The DM" : name });
 }
 
 /** Who has the table open right now (user ids). */

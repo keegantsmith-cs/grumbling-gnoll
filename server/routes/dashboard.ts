@@ -20,12 +20,12 @@ dashboardRoutes.get("/campaigns/:id/dashboard", (req, res) => {
   const rules = campaign.rules_version as RulesVersion;
   const activeMap = campaign.active_map_id as number | null;
 
-  const party = all("SELECT c.id, c.name, c.data, u.display_name AS player FROM characters c JOIN users u ON u.id = c.owner_id WHERE c.campaign_id = ? AND c.status = 'approved' ORDER BY c.name", id).map((c) => {
+  const party = all("SELECT c.id, c.name, c.data, u.display_name AS player, c.owner_id AS ownerId FROM characters c JOIN users u ON u.id = c.owner_id WHERE c.campaign_id = ? AND c.status = 'approved' ORDER BY c.name", id).map((c) => {
     const d = normalizeCharacter(parseJSON(c.data, {}), rules);
     const dv = derive(d);
     const token = activeMap ? one("SELECT conditions, concentrating FROM tokens WHERE character_id = ? AND map_id = ? LIMIT 1", c.id, activeMap) : undefined;
     return {
-      id: c.id, name: c.name, player: c.player, summary: `Level ${dv.level} ${d.species} ${classSummary(d)}`.trim(),
+      id: c.id, name: c.name, player: c.player, ownerId: c.ownerId, summary: `Level ${dv.level} ${d.species} ${classSummary(d)}`.trim(),
       hp: d.hp.current, maxHp: dv.maxHp, tempHp: d.hp.temp, ac: dv.ac, passivePerception: dv.passivePerception,
       conditions: String(token?.conditions ?? "").split(",").map((s) => s.trim()).filter(Boolean),
       concentrating: String(token?.concentrating ?? ""), inspiration: !!d.inspiration, deathSaves: d.hp.current <= 0 ? d.deathSaves : null,

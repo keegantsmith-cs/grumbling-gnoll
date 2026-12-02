@@ -76,6 +76,16 @@ export function useCampaignSocket(campaignId: number, onToast: (m: string) => vo
       audio.moment("clink");
       setTimeout(() => setMugs((x) => x.filter((y) => y.id !== m.id)), 4200);
     });
+    s.on("notice", (n: { id: number; kind: string; title: string }) => {
+      // a live-only line in the chat (not saved) and a soft chime when the DM posts something new on the board
+      setChat((c) => [...c.slice(-300), { id: -(Date.now() % 1e9) - Math.floor(Math.random() * 1000), userId: null, name: "", kind: "arrival", body: { text: `📌 New on the notice board: "${n.title}"` }, whisperTo: null, createdAt: new Date().toISOString().replace("T", " ").slice(0, 19) }]);
+      audio.moment("reveal");
+    });
+    s.on("arrived", (a: { id: number; name: string }) => {
+      // a live-only line in the chat (it is not saved), plus a soft door chime
+      setChat((c) => [...c.slice(-300), { id: -(Date.now() % 1e9) - Math.floor(Math.random() * 1000), userId: null, name: "", kind: "arrival", body: { text: `${a.name} has arrived.` }, whisperTo: null, createdAt: new Date().toISOString().replace("T", " ").slice(0, 19) }]);
+      audio.moment("door");
+    });
     s.on("night", (n: NightShown) => { setNight(n); audio.moment("victory"); });
     s.on("handout", (h: HandoutShown) => { setHandout(h); audio.chime(); });
     s.on("toast", (m: string) => toastRef.current(m));
