@@ -7,7 +7,7 @@ I'm the DM for my D&D group and the owner of The Grumbling Gnoll, a private D&D 
 
 Where things stand:
 - The site is live on my DigitalOcean droplet ($6 plan). I update it with: bash /opt/grumbling-gnoll/deploy/update.sh
-- Everything planned so far is built and tested (257 automated tests): the live table, combat and stats, 3D dice, journals, handouts, ambience, loot, Tonight page, Session history, end-of-night awards, toasts, scene cards, suspense rolls, break time, the spotlight, ⓘ rules lookups, portraits on the Characters page. A playtest, a privacy re-check and small-server hardening were just done; build on them, don't redo them.
+- Everything planned so far is built and tested (281 automated tests): the live table, combat and stats, 3D dice, journals, handouts, ambience, loot, Tonight page, Session history, end-of-night awards, toasts, scene cards, suspense rolls, break time, the spotlight, ⓘ rules lookups, portraits on the Characters page. A playtest, a privacy re-check and small-server hardening were just done; build on them, don't redo them.
 - Our first real session is December 15. Anything built now must be small, safe and easy to switch off. Nothing should change how existing features behave.
 
 What I want in this session, in this order:

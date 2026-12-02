@@ -1,6 +1,6 @@
 # Before game night (December 15): final checklist
 
-A short list of what only you can check: with your real API key, and on a real phone and tablet. Everything else has been tested by computer (257 automated checks, several full pretend game nights in a browser, and a pretend table of 10 people). Do this a week ahead so there's time to fix surprises, and tell me anything odd.
+A short list of what only you can check: with your real API key, and on a real phone and tablet. Everything else has been tested by computer (281 automated checks, several full pretend game nights in a browser, and a pretend table of 10 people). Do this a week ahead so there's time to fix surprises, and tell me anything odd.
 
 ## 1. Update the site (2 minutes)
 ```bash
@@ -46,6 +46,9 @@ Do it once end to end so game night is not the first time.
 - [ ] 🎬 **Scene card** → 📜 **Handout** (try Chosen players) → 🎲 **Suspense roll** on a hero → ☕ **Break** → 🍺 toasts.
 - [ ] A practice **fight**: initiative, attacks (type a real die), then **End encounter** in 📊 Stats and **Share with players**, then **End combat** in Initiative. (Two buttons say "End"; do both.)
 - [ ] 🔦 **Spotlight** shows the quietest player; whisper them a prompt.
+- [ ] 🚪 **Pull up a chair:** have a friend open the table while you watch **🧭 Tonight → Who's here**: they should go from "still on their way" to "here", and you should hear a soft door chime and see "… has arrived." in chat (tap the page once first so sound is allowed). It is not saved in the chat history. To turn it off: Settings → "Pull up a chair".
+- [ ] 📌 **Notice board:** write a rumour and a quest, **post** one and keep the other as a **hidden draft**. The friend should see only the posted one (and a "New on the notice board" line in chat), and can press **Pin to my journal**. Then post the draft and take it down again.
+- [ ] 🏅 **Hero legend:** open a character sheet after the practice fight: the legend card shows natural 20s, biggest hit, times knocked down and toasts. "Gold earned" shows only for that hero's player and you; check that another player's sheet does not show it.
 - [ ] 🍻 **End the night** (🧭 Tonight): look over the awards, untick any you don't like, **Ring the bell**. The **Raise a mug** button (or Esc) closes the card.
 - [ ] 📜 **Session history**: your practice night appears. You can delete it afterwards (it asks twice; that's expected). Monster names and your own rolls never show to players.
 - [ ] Add monsters from the Encounter builder: they should land in free squares near the middle, not on a hero.
