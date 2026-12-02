@@ -20,7 +20,17 @@ export function CharactersTab({ campaign, changed, openId, roll }: { campaign: C
   const [aiMaker, setAiMaker] = useState(false);
   useEffect(() => { if (changed.what === "characters" || changed.what === "approvals") list.reload(); }, [changed]);
 
-  if (openId) return <CharacterPage id={Number(openId)} roll={roll} changed={changed} onDone={() => { list.reload(); go(`c/${campaign.id}/characters`); }} />;
+  if (openId) {
+    // The DM can flip through every character in the campaign with ‹ › arrows, in the same order as the list
+    const all = campaign.isDM ? list.data ?? [] : [];
+    const at = all.findIndex((c) => c.id === Number(openId));
+    const nav = at >= 0 ? {
+      prev: at > 0 ? { id: all[at - 1].id, name: all[at - 1].name } : undefined,
+      next: at < all.length - 1 ? { id: all[at + 1].id, name: all[at + 1].name } : undefined,
+      index: at, total: all.length, open: (id: number) => go(`c/${campaign.id}/characters/${id}`),
+    } : undefined;
+    return <CharacterPage key={openId} id={Number(openId)} roll={roll} changed={changed} nav={nav} onDone={() => { list.reload(); go(`c/${campaign.id}/characters`); }} />;
+  }
 
   const elsewhere = (mine.data ?? []).filter((c) => c.campaignId !== campaign.id);
 

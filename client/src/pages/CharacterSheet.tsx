@@ -17,12 +17,34 @@ import { LookupCampaign, RuleInfo, SrdInfo, SrdInput, spellSummary, type SrdEntr
 
 type Roll = (expr: string, label: string) => void;
 
-export function CharacterPage({ id, roll, onDone, changed }: { id: number; roll?: Roll; onDone?: () => void; changed?: { what: string; at: number } }) {
+/** The DM's ‹ › arrows: the characters before and after this one in the campaign's list. */
+export interface SheetNav { prev?: { id: number; name: string }; next?: { id: number; name: string }; index: number; total: number; open: (id: number) => void }
+
+export function CharacterPage({ id, roll, onDone, changed, nav }: { id: number; roll?: Roll; onDone?: () => void; changed?: { what: string; at: number }; nav?: SheetNav }) {
   const { status, toast } = useStatus();
   const { data: c, error, reload } = useLoad<any>(`/characters/${id}`);
   const campaigns = useLoad<any[]>("/campaigns");
   const [d, setD] = useState<CharacterData | null>(null);
   const [dirty, setDirty] = useState(false);
+  // Moving to another character with unsaved edits asks first, so nothing is lost by accident
+  const goTo = (to?: { id: number; name: string }) => {
+    if (!to || !nav) return;
+    if (dirty && !confirm(`You have unsaved changes on this sheet. Leave them and open ${to.name}?`)) return;
+    nav.open(to.id);
+  };
+  useEffect(() => {
+    if (!nav) return;
+    // ← and → keys flip through the characters (not while typing in a box)
+    const key = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.altKey || e.ctrlKey || e.metaKey || (el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable))) return;
+      if (document.querySelector("[role=dialog]")) return;
+      if (e.key === "ArrowLeft" && nav.prev) { e.preventDefault(); goTo(nav.prev); }
+      if (e.key === "ArrowRight" && nav.next) { e.preventDefault(); goTo(nav.next); }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  });
   const [note, setNote] = useState("");
   const [msg, setMsg] = useState("");
   const campaignInfo = useLoad<any>(c?.isDM && c.campaignId ? `/campaigns/${c.campaignId}` : null, [c?.isDM, c?.campaignId]);
@@ -88,6 +110,13 @@ export function CharacterPage({ id, roll, onDone, changed }: { id: number; roll?
         <a className="btn" href={`/api/characters/${id}/pdf`} title="Download a printable PDF of this character sheet">📄 Download PDF</a>
         {onDone && <button onClick={onDone}>← Back</button>}
       </div>
+      {nav && nav.total > 1 && (
+        <div className="sheet-nav" role="navigation" aria-label="Other characters">
+          <button type="button" className="small" disabled={!nav.prev} onClick={() => goTo(nav.prev)} title={nav.prev ? `Previous: ${nav.prev.name} (← key)` : undefined} aria-label={nav.prev ? `Previous character: ${nav.prev.name}` : "No previous character"}>‹ {nav.prev?.name ?? ""}</button>
+          <span className="muted">{nav.index + 1} of {nav.total}</span>
+          <button type="button" className="small" disabled={!nav.next} onClick={() => goTo(nav.next)} title={nav.next ? `Next: ${nav.next.name} (→ key)` : undefined} aria-label={nav.next ? `Next character: ${nav.next.name}` : "No next character"}>{nav.next?.name ?? ""} ›</button>
+        </div>
+      )}
       <p className="muted">
         Level {dv.level} {d.species} {classSummary(d)} · played by{" "}
         {c.isDM && campaignInfo.data ? (

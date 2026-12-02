@@ -663,3 +663,7 @@ button.big { font-size: 18px; padding: 10px 22px; min-height: 44px; }
 .legend-icon { font-size: 20px; }
 .legend-value { font-family: Cinzel, serif; font-size: 22px; color: var(--gold); }
 .legend-label { font-size: 12px; }
+
+/* DM's ‹ › arrows to flip between characters */
+.sheet-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0 10px; font-size: 13px; }
+.sheet-nav button { max-width: 42%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
