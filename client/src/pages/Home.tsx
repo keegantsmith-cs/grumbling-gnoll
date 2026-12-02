@@ -23,6 +23,7 @@ export function Home() {
   const norm = (n: string) => String(n).trim().toLowerCase();
   const sameName = new Map<string, string>();
   for (const c of [...(chars.data ?? []), ...partyChars]) if (c.campaignId) sameName.set(norm(c.name), c.campaignName);
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({}); // collapsed unless opened
   const [form, setForm] = useState({ name: "", description: "", rulesVersion: "2014" });
   const [error, setError] = useState("");
   const [creating, setCreating] = useState(false);
@@ -99,8 +100,13 @@ export function Home() {
         { title: "Not in a campaign", rows: chars.data?.filter((c) => !c.campaignId) ?? [] },
       ].filter((g) => g.rows.length).map((g) => (
         <div key={g.title} style={{ marginBottom: 16 }}>
-          <h3 style={{ margin: "12px 0 6px" }}>{g.title} <span className="muted" style={{ fontWeight: 400 }}>({g.rows.length})</span></h3>
-          <table className="list responsive">
+          <h3 style={{ margin: "12px 0 6px" }}>
+            <button type="button" className="link" style={{ textDecoration: "none", color: "inherit", font: "inherit", padding: 0, textAlign: "left" }} aria-expanded={!!openGroups[g.title]}
+              onClick={() => setOpenGroups({ ...openGroups, [g.title]: !openGroups[g.title] })}>
+              {openGroups[g.title] ? "▾" : "▸"} {g.title} <span className="muted" style={{ fontWeight: 400 }}>({g.rows.length})</span>
+            </button>
+          </h3>
+          {openGroups[g.title] && <table className="list responsive">
             <thead><tr><th>Name</th><th>Class</th><th>Campaign</th><th>Status</th></tr></thead>
             <tbody>
               {g.rows.map((c) => (
@@ -113,7 +119,7 @@ export function Home() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table>}
         </div>
       ))}
 
