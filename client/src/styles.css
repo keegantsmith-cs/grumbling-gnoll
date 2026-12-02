@@ -640,3 +640,17 @@ button.big { font-size: 18px; padding: 10px 22px; min-height: 44px; }
 .here-list { display: flex; flex-wrap: wrap; gap: 6px 8px; }
 .here-chip { border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 13px; }
 .here-chip.out { opacity: .65; }
+
+/* Tavern notice board */
+.notice-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 10px 0 16px; }
+.notice-card { background: #2b2114; border: 1px solid var(--line); border-top: 4px solid var(--gold); border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 2px 6px #0006; }
+.notice-card.quest { border-top-color: #b3392b; }
+.notice-card.rumour { border-top-color: #8a6fb0; }
+.notice-card.draft { border-style: dashed; opacity: .85; }
+.notice-card.done { opacity: .6; }
+.notice-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; }
+.notice-kind { color: var(--gold); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.notice-title { margin: 0; font-family: Cinzel, serif; font-size: 17px; overflow-wrap: anywhere; }
+.notice-body { font-size: 14px; overflow-wrap: anywhere; }
+.notice-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 4px; }
+.notice-form { margin: 10px 0; }

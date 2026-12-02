@@ -27,6 +27,7 @@ import { MugLayer } from "../components/Toasts";
 import { SceneCardOverlay } from "../components/SceneCard";
 import { MomentBanner, useMoments } from "../moments";
 import { History } from "./History";
+import { NoticeBoard } from "../components/NoticeBoard";
 
 export interface Campaign {
   id: number; name: string; description: string; rulesVersion: "2014" | "2024"; showMonsterResults: boolean; bardLines: boolean; announceArrivals: boolean; dmUserId: number; dmName: string;
@@ -68,6 +69,7 @@ export function CampaignPage({ id, tab, sub }: { id: number; tab: string; sub?: 
     ...(dm ? ([["approvals", "✅ Approvals", approvals.data?.length ?? 0]] as [string, string, number][]) : []),
     ...(dm ? ([["maps", "🗺️ Maps"], ["adventures", "📚 Adventures"]] as [string, string][]) : []),
     ...(dm ? ([["ambience", "🎵 Ambience"], ["handouts", "📜 Handouts"], ["loot", "💰 Loot"]] as [string, string][]) : []),
+    ["notices", "📌 Notice board"],
     ["compendium", "📖 Compendium"],
     ["history", "🕰️ History"],
     ...(dm ? ([["assistant", "🧙 AI Assistant"], ["convert", "🔄 Convert editions"]] as [string, string][]) : []),
@@ -117,6 +119,7 @@ export function CampaignPage({ id, tab, sub }: { id: number; tab: string; sub?: 
           {tab === "maps" && dm && <MapsTab campaign={campaign} live={live} onChange={reload} />}
           {tab === "adventures" && dm && <Adventures campaign={campaign} changed={live.changed} openId={sub} />}
           {tab === "history" && <History campaign={campaign} openId={sub} changed={live.changed} />}
+          {tab === "notices" && <NoticeBoard campaign={campaign} changed={live.changed} />}
           {tab === "compendium" && <Compendium campaign={campaign} changed={live.changed} />}
           {tab === "assistant" && dm && <Assistant campaign={campaign} />}
           {tab === "convert" && dm && <Converter campaign={campaign} changed={live.changed} />}
