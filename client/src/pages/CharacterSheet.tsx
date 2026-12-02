@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { mergeLoot } from "../../../shared/loot";
 import { CharacterJournal } from "../components/Journal";
 import { TreasureCard } from "../components/Loot";
+import { LegendCard } from "../components/Legend";
 import { api, downloadFile } from "../api";
 import { go, useLoad, useStatus } from "../hooks";
 import {
@@ -102,6 +103,7 @@ export function CharacterPage({ id, roll, onDone, changed }: { id: number; roll?
       {c.isDM && c.campaignId && <DmSecretNotes id={id} initial={c.dmNoteItems ?? []} name={d.name} />}
       {(c.ownerId === status.user?.id || c.isDM) && c.campaignId && <Suggestions id={id} name={d.name} isDM={c.isDM} isOwner={c.ownerId === status.user?.id} />}
       {c.campaignId && c.status === "approved" && (c.ownerId === status.user?.id || c.isDM) && <TreasureCard id={id} name={d.name} changed={changed} />}
+      {c.campaignId && c.status === "approved" && <LegendCard id={id} changed={changed} />}
       {c.campaignId && <CharacterJournal id={id} name={d.name} isOwner={c.ownerId === status.user?.id} />}
 
       {/* Look up what the character's class, subclass, species and background do (outside the editing area, so everyone can use it) */}
