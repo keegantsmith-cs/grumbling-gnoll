@@ -654,6 +654,7 @@ button.big { font-size: 18px; padding: 10px 22px; min-height: 44px; }
 .notice-body { font-size: 14px; overflow-wrap: anywhere; }
 .notice-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 4px; }
 .notice-form { margin: 10px 0; }
+@media (max-width: 900px) { .notice-actions button.small, .notice-board button.primary { min-height: 40px; } }
 
 /* Hero legend */
 .legend-card { margin-bottom: 12px; }

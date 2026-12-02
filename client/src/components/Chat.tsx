@@ -100,7 +100,7 @@ function Message({ m, live, isDM, campaignId }: { m: ChatMsg; live: CampaignSock
       </div>
     );
   }
-  if (m.kind === "arrival") return <div className="chat-msg arrival">🚪 {m.body.text}</div>;
+  if (m.kind === "arrival") return <div className="chat-msg arrival">{String(m.body.text).startsWith("📌") ? "" : "🚪 "}{m.body.text}</div>;
   if (m.kind === "bard") {
     return <div className="chat-msg bard"><div className="who">🎻 The Bard</div><div style={{ whiteSpace: "pre-wrap", fontStyle: "italic" }}>{m.body.text}</div></div>;
   }
