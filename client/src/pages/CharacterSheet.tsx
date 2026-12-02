@@ -101,7 +101,7 @@ export function CharacterPage({ id, roll, onDone, changed }: { id: number; roll?
       {c.lastReview?.status === "approved" && c.lastReview.dmComment && !c.pending && <div className="notice">DM's note on your last approval: "{c.lastReview.dmComment}"</div>}
       {msg && <div className="notice">{msg}</div>}
       {c.isDM && c.campaignId && <DmSecretNotes id={id} initial={c.dmNoteItems ?? []} name={d.name} />}
-      {(c.ownerId === status.user?.id || c.isDM) && <Suggestions id={id} name={d.name} isDM={c.isDM} isOwner={c.ownerId === status.user?.id} />}
+      {(c.ownerId === status.user?.id || c.isDM) && c.campaignId && <Suggestions id={id} name={d.name} isDM={c.isDM} isOwner={c.ownerId === status.user?.id} />}
       {c.campaignId && c.status === "approved" && (c.ownerId === status.user?.id || c.isDM) && <TreasureCard id={id} name={d.name} changed={changed} />}
       {c.campaignId && c.status === "approved" && <LegendCard id={id} changed={changed} />}
       {c.campaignId && <CharacterJournal id={id} name={d.name} isOwner={c.ownerId === status.user?.id} />}
@@ -256,7 +256,18 @@ export function CharacterPage({ id, roll, onDone, changed }: { id: number; roll?
               {otherCampaigns.map((x) => <option key={x.id} value={x.id}>{x.name} ({x.rulesVersion})</option>)}
             </select>
           )}
-          <button className="danger right" onClick={async () => {
+          {c.campaignId && (c.ownerId === status.user?.id || c.isDM) && (
+            <button className="right" onClick={async () => {
+              const who = c.isDM && c.ownerId !== status.user?.id ? `${c.ownerName}'s character ${d.name}` : d.name;
+              if (!confirm(`Take ${who} out of ${c.campaignName}?\n\n${d.name} is NOT deleted: the whole sheet, portrait, items, gold and journal stay on the site, in the player's "Your characters" list.\n\nThe token comes off the maps and out of the turn order, the rest of the party can no longer see ${d.name}, and the DM's private notes and suggestions are locked away for good. Anything still waiting for approval is dropped. Past fights, session history and loot records stay as they were.\n\nTo play ${d.name} in a campaign again, bring a copy over and the DM approves it.`)) return;
+              try {
+                const r = await api.post(`/characters/${id}/leave-campaign`);
+                toast(`${d.name} left the campaign${r.withdrawnChanges ? " (changes that were waiting for approval were dropped)" : ""}.`);
+                if (onDone) onDone(); else go("");
+              } catch (e) { toast((e as Error).message); }
+            }}>Remove from campaign</button>
+          )}
+          <button className="danger" style={c.campaignId ? undefined : { marginLeft: "auto" }} onClick={async () => {
             if (!confirm(`Delete ${d.name}? This can't be undone.`)) return;
             await api.del(`/characters/${id}`);
             if (onDone) onDone(); else go("");

@@ -2,7 +2,7 @@ import { Router } from "express";
 import { all, one, parseJSON, run, type Row, dmNotesText } from "../db.ts";
 import { campaignRole, requireUser } from "../auth.ts";
 import { campaignAccess, HttpError, num, publicCampaignContext, sheetUpload } from "../helpers.ts";
-import { notify, broadcastMap, postChat } from "../realtime.ts";
+import { notify, broadcastMap, broadcastInitiative, postChat, emitCampaign } from "../realtime.ts";
 import { describeRoll, diceList, rollDice } from "../../shared/dice.ts";
 import { aiEnabled, characterArtPrompt, characterSuggestions, fixCharacter, generateCharacter, reviewCharacter, scanCharacterSheet, type ScannedSheet, type SheetFile } from "../ai.ts";
 import { PDFDocument, PDFCheckBox, PDFTextField, PDFDropdown } from "pdf-lib";
@@ -455,6 +455,8 @@ characterRoutes.get("/characters/:id/history", (req, res) => {
 function suggestionAccess(characterId: number, userId: number) {
   const { c, isOwner, isDM } = loadCharacter(characterId, userId);
   if (!isOwner && !isDM) throw new HttpError(404, "Character not found");
+  // A character that has left its campaign has no DM any more: what was said about it stays sealed, even from its player
+  if (!c.campaign_id) throw new HttpError(404, "Character not found");
   return { c, isOwner, isDM };
 }
 const suggestionOut = (s: Row) => ({ id: s.id, authorKind: s.author_kind, authorName: s.author_name ?? (s.author_kind === "ai" ? "AI assistant" : "?"), text: s.text, resolved: !!s.resolved, createdAt: s.created_at, editedAt: s.edited_at ?? null, authorId: s.author_id });
@@ -589,6 +591,43 @@ characterRoutes.post("/characters/:id/owner", (req, res) => {
   notify(c.campaign_id, "characters");
   notify(c.campaign_id, "campaign");
   res.json({ ok: true });
+});
+
+// Take a character out of its campaign without deleting it. The DM and the character's own player can do this.
+// The character keeps its whole sheet and goes back to its player's personal list; everything the campaign knew about it is tidied away.
+characterRoutes.post("/characters/:id/leave-campaign", (req, res) => {
+  const { c } = loadCharacter(num(req.params.id), req.user!.id, true);
+  const cid = c.campaign_id as number | null;
+  if (!cid) throw new HttpError(400, "That character isn't in a campaign");
+  // Changes still waiting for the DM have no DM to answer them any more: they are withdrawn and the sheet keeps its last approved version.
+  const withdrawn = Number(run("DELETE FROM character_changes WHERE character_id = ? AND status = 'pending'", c.id).changes);
+  // Its tokens come off every map of this campaign, and it leaves the turn order
+  const tokenIds = all("SELECT t.id FROM tokens t JOIN maps m ON m.id = t.map_id WHERE t.character_id = ? AND m.campaign_id = ?", c.id, cid).map((t) => t.id as number);
+  run("DELETE FROM tokens WHERE character_id = ?", c.id);
+  const camp = one("SELECT initiative FROM campaigns WHERE id = ?", cid);
+  const state = parseJSON<{ round: number; turn: number; entries: Row[] }>(camp?.initiative, { round: 1, turn: 0, entries: [] });
+  const myName = String(parseJSON<{ name?: string }>(c.data, {}).name ?? c.name);
+  const dmId = one("SELECT dm_user_id FROM campaigns WHERE id = ?", cid)?.dm_user_id;
+  const isMine = (e: Row) => tokenIds.includes(Number(e.tokenId)) || (e.name === myName && (e.ownerId === c.owner_id || e.ownerId === dmId));
+  if (state.entries.some(isMine)) {
+    const current = state.entries[state.turn];
+    state.entries = state.entries.filter((e) => !isMine(e));
+    // Keep the turn on whoever's turn it was; if that was this character, the next one in line is up
+    const idx = current && !isMine(current) ? state.entries.findIndex((e) => e.id === current.id) : -1;
+    state.turn = idx >= 0 ? idx : Math.min(state.turn, Math.max(0, state.entries.length - 1));
+    run("UPDATE campaigns SET initiative = ? WHERE id = ?", JSON.stringify(state), cid);
+  }
+  // A suspense roll that was waiting on this hero is called off
+  const sus = parseJSON<{ characterId?: number }>(one("SELECT suspense FROM campaigns WHERE id = ?", cid)?.suspense, {});
+  if (sus.characterId === c.id) { run("UPDATE campaigns SET suspense = '{}' WHERE id = ?", cid); emitCampaign(cid, "suspense", null); }
+  // A sheet that was never approved has nobody left to approve it; it is the player's own now
+  run("UPDATE characters SET campaign_id = NULL, status = 'approved', updated_at = datetime('now') WHERE id = ?", c.id);
+  if (c.owner_id !== req.user!.id) postChat(cid, null, "text", { text: `🚪 ${myName} has left the campaign.` }, c.owner_id);
+  else discordAlertDM(cid, "🚪 A character left the campaign", `**${req.user!.display_name}** took **${myName}** out of the campaign.`, `/#/c/${cid}/characters`);
+  broadcastMap(cid);
+  broadcastInitiative(cid);
+  for (const what of ["characters", "approvals", "loot", "campaign"]) notify(cid, what);
+  res.json({ ok: true, withdrawnChanges: withdrawn });
 });
 
 characterRoutes.delete("/characters/:id", (req, res) => {
