@@ -93,3 +93,9 @@ Nightly backups are automatic (kept 14 days on the server).
 - The "Criminal" background's ⓘ lookup says "2024 rules" even in a 2014 campaign, because that background isn't in the free 5.1 content. "Conversion notes" in the Compendium form are private to you.
 - The phone DM tab row scrolls sideways (swipe it).
 - **Not tested with real services:** Discord delivery, the real AI (everything in section 2), real sound, and real phones and tablets (sections 3 to 5).
+
+## From the pretend game night (playtest)
+- [ ] Known and not fixed: a player who opens a DM-only tab by pasting its link sees a blank area instead of a "DM only" message. Harmless; tell me if you want it tidied.
+- [ ] Known and not fixed: on a phone, the break-time banner plus the "New here?" tip squeeze the map to a small strip until the tip is dismissed.
+- [ ] Not tested in the browser (no AI key there): the AI features, Discord, recaps, PDF download, fog/line of sight and the encounter builder screen. Worth a quick try on your own before the 15th.
+

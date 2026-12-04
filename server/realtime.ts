@@ -352,7 +352,7 @@ export function initRealtime(server: HttpServer) {
       seen++;
       if (FLOOD.has(ev)) chatSeen++;
       if (ev === "combat:roll") combatSeen++;
-      if (seen > 800 || chatSeen > 20 || combatSeen > 60) {
+      if (seen > 800 || chatSeen > 40 || combatSeen > 60) {
         if (!warned) { warned = true; socket.emit("toast", "Slow down a little, too many messages at once."); }
         return true;
       }
@@ -754,6 +754,9 @@ export function addMonsterTokens(campaignId: number, userId: number, m: MonsterD
   if (!c.active_map_id) throw new Error("Show a map on the table first (Maps tab → Show to players).");
   const map = one("SELECT * FROM maps WHERE id = ?", c.active_map_id)!;
   const count = Math.max(1, Math.min(20, Math.round(m.count) || 1));
+  const onMap = one("SELECT COUNT(*) AS n FROM tokens WHERE map_id = ?", map.id)!.n as number;
+  if (onMap + count > MAX_TOKENS_PER_MAP) throw new Error("This map is full of tokens. Remove some first.");
+  if (m.initiative && m.initiative !== "none" && parseJSON<{ entries: unknown[] }>(c.initiative, { entries: [] }).entries.length + count > MAX_INITIATIVE_ENTRIES) throw new Error("The turn order is full. Clear some entries first, or add these without initiative.");
   const g = map.grid_size || 70;
   const size = Math.min(6, Math.max(0.5, m.size ?? 1));
   const step = g * Math.max(1, size);

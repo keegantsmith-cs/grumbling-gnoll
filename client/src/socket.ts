@@ -28,6 +28,8 @@ export interface Mug { id: number; fromId: number; fromName: string; toId: numbe
 export interface SceneShown { id: string; title: string; subtitle: string }
 export interface Ping { x: number; y: number; name: string; at: number }
 
+export const SIGNED_OUT_EVENT = "gnoll-signed-out";
+
 /** One live connection per open campaign. Keeps map, chat, initiative and who's online up to date. */
 export function useCampaignSocket(campaignId: number, onToast: (m: string) => void) {
   const [socket, setSocket] = useState<Socket | null>(null);
@@ -51,9 +53,16 @@ export function useCampaignSocket(campaignId: number, onToast: (m: string) => vo
     const s = io({ transports: ["websocket", "polling"] });
     setSocket(s);
     s.on("connect", () => { setConnected(true); s.emit("join", campaignId); });
-    s.on("disconnect", () => setConnected(false));
+    // The server hangs up on purpose when a session ends (logged out elsewhere, password changed). The browser then never retries by itself,
+    // so check: if we're signed out say so and go to the login screen, otherwise just reconnect.
+    const checkSession = () => {
+      fetch("/api/status", { credentials: "same-origin" }).then((r) => r.json()).then((st) => {
+        if (st?.user) s.connect(); else window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
+      }).catch(() => setTimeout(checkSession, 3000));
+    };
+    s.on("disconnect", (reason) => { setConnected(false); if (reason === "io server disconnect") checkSession(); });
     // While the site restarts the browser keeps retrying by itself; the "reconnecting" light shows it, so no scary technical message
-    s.on("connect_error", (e) => { if (e.message === "Please log in") toastRef.current(e.message); });
+    s.on("connect_error", (e) => { if (e.message === "Please log in") checkSession(); });
     s.on("map", setMap);
     s.on("token:moved", (p: { id: number; x: number; y: number }) =>
       setMap((m) => (m ? { ...m, tokens: m.tokens.map((t) => (t.id === p.id ? { ...t, x: p.x, y: p.y } : t)) } : m)));

@@ -6,6 +6,7 @@ import { Home } from "./pages/Home";
 import { CampaignPage } from "./pages/Campaign";
 import { CharacterPage } from "./pages/CharacterSheet";
 import { Account } from "./pages/Account";
+import { SIGNED_OUT_EVENT } from "./socket";
 
 export function App() {
   const [status, setStatus] = useState<Status | null>(null);
@@ -21,6 +22,13 @@ export function App() {
     setToastMsg(m);
     setTimeout(() => setToastMsg((cur) => (cur === m ? "" : cur)), 3500);
   }, []);
+
+  // The live table connection was ended by the server because this session is over (logged out elsewhere, password changed)
+  useEffect(() => {
+    const onOut = () => { toast("You have been signed out. Please log in again."); location.hash = ""; refresh(); };
+    window.addEventListener(SIGNED_OUT_EVENT, onOut);
+    return () => window.removeEventListener(SIGNED_OUT_EVENT, onOut);
+  }, [toast, refresh]);
 
   if (!status) return <div className="center-page muted">Opening the tavern doors...</div>;
 

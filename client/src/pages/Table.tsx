@@ -620,7 +620,7 @@ function TokenEditor({ t, isDM, canEdit, live, close, campaign, map, openCombat 
 }
 
 function AddToken({ map, view, size, isDM, campaign, live, close }: { map: MapState; view: { x: number; y: number; scale: number }; size: { w: number; h: number }; isDM: boolean; campaign: Campaign; live: CampaignSocket; close: () => void }) {
-  const { status } = useStatus();
+  const { status, toast } = useStatus();
   const [chars, setChars] = useState<any[]>([]);
   const [f, setF] = useState({ name: "Goblin", color: "#7a2e1f", size: 1, hp: "", hidden: false, characterId: "", imageUrl: "" });
   useEffect(() => {
@@ -636,8 +636,10 @@ function AddToken({ map, view, size, isDM, campaign, live, close }: { map: MapSt
   async function upload(file: File) {
     const fd = new FormData();
     fd.append("image", file);
-    const r = await api.post(`/campaigns/${campaign.id}/images`, fd);
-    setF({ ...f, imageUrl: r.url });
+    try {
+      const r = await api.post(`/campaigns/${campaign.id}/images`, fd);
+      setF({ ...f, imageUrl: r.url });
+    } catch (e) { toast((e as Error).message); }
   }
 
   return (

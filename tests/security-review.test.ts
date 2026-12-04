@@ -138,7 +138,7 @@ test("a flood of chat messages is cut off", async () => {
   await new Promise((r) => setTimeout(r, 800));
   const history = (await sam.get(`/campaigns/${campaignId}/chat/export`)).data as string;
   const n = history.split("\n").filter((l) => l.includes("spam")).length;
-  assert.ok(n > 0 && n <= 20, `expected at most 20 saved, got ${n}`);
+  assert.ok(n > 0 && n <= 40, `expected at most 40 saved, got ${n}`);
 });
 
 test("a player can't pile up unlimited turn-order entries", async () => {

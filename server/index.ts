@@ -21,7 +21,7 @@ const express = (await import("express")).default;
 const cookieParser = (await import("cookie-parser")).default;
 const { UPLOAD_DIR } = await import("./db.ts");
 const { attachUser } = await import("./auth.ts");
-const { errorHandler } = await import("./helpers.ts");
+const { errorHandler, HttpError } = await import("./helpers.ts");
 const { checkLimit, hit } = await import("./ratelimit.ts");
 const { initRealtime } = await import("./realtime.ts");
 const { startDiscordScheduler } = await import("./discord.ts");
@@ -59,7 +59,8 @@ app.use((req, _res, next) => { if (req.user) rememberOrigin(`${req.protocol}://$
 // Uploads fill the disk: each person may send a limited number of files per hour
 app.use("/api", (req, _res, next) => {
   if (req.method === "POST" && req.user && /^multipart\/form-data/i.test(req.get("content-type") ?? "")) {
-    checkLimit(`upload:${req.user.id}`, 80, 3600e3);
+    try { checkLimit(`upload:${req.user.id}`, 80, 3600e3); }
+    catch { return next(new HttpError(429, "That's a lot of uploads in one hour, so the site paused them to protect its disk. Please wait a little while and try again.")); }
     hit(`upload:${req.user.id}`);
   }
   next();
