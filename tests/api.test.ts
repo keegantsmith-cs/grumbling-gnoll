@@ -6,7 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-const PORT = 3900 + Math.floor(Math.random() * 90);
+const PORT = freePort();
 const B = `http://localhost:${PORT}/api`;
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "gnoll-test-"));
 let server: ChildProcess;
@@ -176,6 +176,7 @@ test("items not in the SRD: player drafts are private until the DM approves; clo
 // ---------------------------------------------------------------------------
 import { io as ioClient, type Socket } from "socket.io-client";
 import { generateDungeon } from "../shared/mapgen.ts";
+import { freePort } from "./port.ts";
 
 const eve = new Client(); // logged in, but not in the campaign
 let mapId = 0, hiddenTokenId = 0, samTokenId = 0;

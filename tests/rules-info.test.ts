@@ -6,7 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-const PORT = 4600 + Math.floor(Math.random() * 90);
+const PORT = freePort();
 const B = `http://localhost:${PORT}/api`;
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "gnoll-rules-"));
 let server: ChildProcess;
@@ -30,6 +30,7 @@ class Client {
 }
 
 import { findRule } from "../server/routes/srd.ts";
+import { freePort } from "./port.ts";
 
 const dm = new Client(), sam = new Client(), jo = new Client();
 let campaignId = 0;

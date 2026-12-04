@@ -6,8 +6,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { io as ioClient, type Socket } from "socket.io-client";
+import { freePort } from "./port.ts";
 
-const PORT = 5100 + Math.floor(Math.random() * 90);
+const PORT = freePort();
 const ORIGIN = `http://localhost:${PORT}`;
 const B = `${ORIGIN}/api`;
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "gnoll-cards-"));

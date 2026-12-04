@@ -7,8 +7,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { io as ioClient, type Socket } from "socket.io-client";
+import { freePort } from "./port.ts";
 
-const PORT = 4300 + Math.floor(Math.random() * 90);
+const PORT = freePort();
 const HOOK_PORT = PORT + 100;
 const B = `http://localhost:${PORT}/api`;
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "gnoll-init-skip-"));

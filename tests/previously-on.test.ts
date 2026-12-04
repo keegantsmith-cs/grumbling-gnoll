@@ -6,8 +6,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import Database from "better-sqlite3";
+import { freePort } from "./port.ts";
 
-const PORT = 4700 + Math.floor(Math.random() * 90);
+const PORT = freePort();
 const B = `http://localhost:${PORT}/api`;
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "gnoll-prev-"));
 let server: ChildProcess;

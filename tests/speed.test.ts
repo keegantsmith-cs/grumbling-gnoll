@@ -5,8 +5,9 @@ import { spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { freePort } from "./port.ts";
 
-const PORT = 3800 + Math.floor(Math.random() * 90);
+const PORT = freePort();
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "gnoll-speed-"));
 const asset = fs.existsSync("dist/assets") ? fs.readdirSync("dist/assets").find((f) => f.endsWith(".js")) : undefined;
 let server: ChildProcess;

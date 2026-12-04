@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { io as ioClient } from "socket.io-client";
 import { freeSpots, overlaps } from "../shared/placement.ts";
+import { freePort } from "./port.ts";
 
 test("freeSpots: nearest free squares, no overlaps, inside the map", () => {
   const base = { size: 1, grid: 70, offX: 0, offY: 0, cx: 700, cy: 700, width: 1400, height: 1400 };
@@ -29,7 +30,7 @@ test("freeSpots: big monsters keep clear of small tokens, and a full map still r
   assert.equal(freeSpots({ ...base, count: 2, size: 1, taken: crowd }).length, 2);
 });
 
-const PORT = 4200 + Math.floor(Math.random() * 90);
+const PORT = freePort();
 const B = `http://localhost:${PORT}/api`;
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "gnoll-place-"));
 let server: ChildProcess;
