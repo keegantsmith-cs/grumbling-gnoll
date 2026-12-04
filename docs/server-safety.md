@@ -85,3 +85,11 @@ Every line should say `[on]`.
 ## Things I could not check
 - The sandbox and the Caddy headers were checked on paper and the browser behaviour was tested here against the real site, but not on a real droplet. That's why steps 3 and 4 check themselves and have an undo.
 - Settings that only exist on the droplet (what your DigitalOcean firewall allows, who else has a login, your SSH key setup).
+
+## The site only listens on the server's own loopback address
+
+In production the site (Node) listens on `127.0.0.1:3000` only, so nobody can reach it directly from the internet: only Caddy, which runs on the same machine, can. This is a second lock behind the firewall. Without it, someone who reached port 3000 directly could fake the "forwarded IP" header and dodge the login limits.
+
+- You don't need to do anything: it takes effect when `deploy/update.sh` restarts the site.
+- Caddy's config, `deploy/healthcheck.sh` and `deploy/harden.sh` now say `127.0.0.1:3000` instead of `localhost:3000` (`localhost` can mean the IPv6 address `::1`, which the site no longer answers on). A Caddy config written earlier with `localhost:3000` keeps working, because Caddy tries the IPv4 address too; re-run the "caddy" step of `harden.sh` if you want it rewritten.
+- To undo: `sudo systemctl edit grumbling-gnoll`, add `[Service]` and `Environment=HOST=0.0.0.0`, save, then `sudo systemctl restart grumbling-gnoll`.

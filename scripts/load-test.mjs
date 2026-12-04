@@ -10,7 +10,7 @@ const require = createRequire(process.cwd() + "/package.json");
 const { io } = require("socket.io-client");
 
 const PORT = 3650;
-const B = `http://localhost:${PORT}/api`;
+const B = `http://127.0.0.1:${PORT}/api`;
 const DURATION = Number(process.env.DURATION || 60);
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "gnoll-load-"));
 const server = spawn("npx", ["tsx", "server/index.ts"], { cwd: process.cwd(), env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, NODE_ENV: "production", NODE_OPTIONS: "--max-old-space-size=512", ANTHROPIC_API_KEY: "" }, stdio: "ignore", detached: true });
@@ -58,7 +58,7 @@ const gob = (await dm.call("GET", "/srd/monster/Goblin")).data;
 const lat = { chat: [], move: [] };
 const socks = [];
 async function connect(c, isDM) {
-  const s = io(`http://localhost:${PORT}`, { extraHeaders: { cookie: c.cookie }, transports: ["websocket"], forceNew: true });
+  const s = io(`http://127.0.0.1:${PORT}`, { extraHeaders: { cookie: c.cookie }, transports: ["websocket"], forceNew: true });
   const st = { s, map: null, isDM, bytes: 0, events: 0, pendingChat: new Map() };
   s.onAny((n, d) => { st.events++; try { st.bytes += JSON.stringify(d ?? "").length; } catch {} if (n === "map") st.map = d; });
   s.on("chat", (m) => { const k = m?.body?.text; const t0 = st.pendingChat.get(k); if (t0) { lat.chat.push(performance.now() - t0); st.pendingChat.delete(k); } });

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import http from "node:http";
+import { listenHost } from "./host.ts";
 
 // Load .env (simple KEY=value lines) before anything reads process.env
 const envFile = path.resolve(".env");
@@ -98,4 +99,5 @@ const server = http.createServer(app);
 initRealtime(server);
 startDiscordScheduler();
 const port = Number(process.env.PORT) || 3000;
-server.listen(port, () => console.log(`The Grumbling Gnoll is open on http://localhost:${port}`));
+const host = listenHost();
+server.listen(port, host, () => console.log(`The Grumbling Gnoll is open on http://${host ?? "localhost"}:${port}`));

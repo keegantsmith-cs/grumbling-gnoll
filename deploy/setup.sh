@@ -72,7 +72,7 @@ echo "==> Configuring HTTPS for $DOMAIN"
 cat > /etc/caddy/Caddyfile <<CADDY
 $DOMAIN {
   encode zstd gzip
-  reverse_proxy localhost:3000
+  reverse_proxy 127.0.0.1:3000
 }
 CADDY
 systemctl reload caddy || systemctl restart caddy

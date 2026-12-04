@@ -19,7 +19,7 @@ DROPIN="$DROPIN_DIR/hardening.conf"
 
 need_root() { [ "$(id -u)" -eq 0 ] || { echo "Please run this as root (you are the 'root' user on the droplet)."; exit 1; }; }
 
-site_ok() { curl -fsS -m 5 http://localhost:3000/api/health >/dev/null 2>&1; }
+site_ok() { curl -fsS -m 5 http://127.0.0.1:3000/api/health >/dev/null 2>&1; }
 
 wait_for_site() {
   for _ in $(seq 1 30); do site_ok && return 0; sleep 1; done

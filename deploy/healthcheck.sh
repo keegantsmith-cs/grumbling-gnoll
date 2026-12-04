@@ -2,7 +2,7 @@
 # Runs every minute (cron). If the site doesn't answer twice in a row, restart it. This catches a frozen site,
 # which the automatic restart-after-crash can't notice. Also logs a warning when the disk is nearly full.
 LOG=/var/log/grumbling-gnoll-health.log
-ok() { curl -fsS -m 10 http://localhost:3000/api/health >/dev/null 2>&1; }
+ok() { curl -fsS -m 10 http://127.0.0.1:3000/api/health >/dev/null 2>&1; }
 if ! ok; then
   sleep 10
   if ! ok; then
