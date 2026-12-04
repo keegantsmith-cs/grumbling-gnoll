@@ -60,7 +60,8 @@ export function Assistant({ campaign }: { campaign: Campaign }) {
           <button className="primary" disabled={busy}>{busy ? "Thinking..." : "Ask"}</button>
           <span className="muted" role="status">{busy ? "The AI is writing, this can take a few seconds." : "Ctrl+Enter to send. Leave it blank to be surprised."}</span>
         </div>
-        {usage.data && <p className="muted" style={{ fontSize: 12, margin: "10px 0 0" }}>All AI this month: {usage.data.calls} requests, about ${usage.data.estimatedUSD.toFixed(2)}{usage.data.capUSD ? ` of your $${usage.data.capUSD} limit` : ""}. <a href="#/account">AI settings</a></p>}
+        {usage.data?.scope === "campaign" && <p className="muted" style={{ fontSize: 12, margin: "10px 0 0" }}>AI requests for this campaign this month: {usage.data.calls}.</p>}
+        {usage.data?.scope === "server" && <p className="muted" style={{ fontSize: 12, margin: "10px 0 0" }}>All AI this month: {usage.data.calls} requests, about ${usage.data.estimatedUSD.toFixed(2)}{usage.data.capUSD ? ` of your $${usage.data.capUSD} limit` : ""}. <a href="#/account">AI settings</a></p>}
       </form>
       {error && <div className="error" role="alert">{error}</div>}
       {result && <ResultCard r={result} campaign={campaign} toast={toast} />}

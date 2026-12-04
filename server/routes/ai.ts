@@ -40,9 +40,14 @@ aiRoutes.get("/campaigns/:id/ai/history", (req, res) => {
 });
 
 aiRoutes.get("/campaigns/:id/ai/usage", (req, res) => {
-  campaignAccess(req, true);
+  const { id } = campaignAccess(req, true);
+  // Only the admin sees the whole server's usage and money; a DM sees just their own campaign's request count.
+  if (!req.user!.is_admin) {
+    const mine = one("SELECT COUNT(*) AS calls FROM ai_history WHERE campaign_id = ? AND created_at >= date('now','start of month')", id)!;
+    return res.json({ calls: mine.calls, scope: "campaign" });
+  }
   const row = one("SELECT COUNT(*) AS calls FROM ai_history WHERE created_at >= date('now','start of month')")!;
-  res.json({ model: modelFor("assistant"), calls: row.calls, estimatedUSD: monthSpend(), capUSD: Number(getSetting("monthlyCapUSD") || 0) });
+  res.json({ scope: "server", model: modelFor("assistant"), calls: row.calls, estimatedUSD: monthSpend(), capUSD: Number(getSetting("monthlyCapUSD") || 0) });
 });
 
 // ---- AI settings & costs (admin) ----

@@ -59,6 +59,7 @@ before(async () => {
   await eve.post("/register", { username: "eve", displayName: "Eve", password: "password1", inviteCode: (await dm.post("/invites", { uses: 1 })).data.code });
   // a second campaign with its own DM and player
   await zed.post("/register", { username: "zed", password: "password1", inviteCode: (await dm.post("/invites", { uses: 1 })).data.code });
+  { const adb = new (await import("better-sqlite3")).default(path.join(dataDir, "grumbling-gnoll.db")); adb.prepare("UPDATE users SET is_admin = 1 WHERE username = ?").run("zed"); adb.close(); } // only admins start campaigns
   cid2 = (await zed.post("/campaigns", { name: "Elsewhere", rulesVersion: "2014" })).data.id;
   await mel.post("/register", { username: "mel", displayName: "Mel", password: "password1", inviteCode: (await dm.post("/invites", { uses: 1 })).data.code });
   samChar = (await sam.post("/characters", { campaignId: cid, data: { name: "Mirabel", classes: [{ name: "Rogue", level: 3 }] } })).data.id;

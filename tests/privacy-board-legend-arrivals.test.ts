@@ -78,6 +78,7 @@ before(async () => {
   await eve.post("/register", { username: "eve", displayName: "Eve", password: "password1", inviteCode: (await dm.post("/invites", { uses: 3 })).data.code });
   // a second table with its own DM and one hero
   await dm2.post("/register", { username: "dm2", displayName: "Other DM", password: "password1", inviteCode: (await dm.post("/invites", { uses: 1 })).data.code });
+  { const adb = new (await import("better-sqlite3")).default(path.join(dataDir, "grumbling-gnoll.db")); adb.prepare("UPDATE users SET is_admin = 1 WHERE username = ?").run("dm2"); adb.close(); } // only admins start campaigns
   cidB = (await dm2.post("/campaigns", { name: "Tavern B", rulesVersion: "2014" })).data.id;
   await bea.post("/register", { username: "bea", displayName: "Bea", password: "password1", inviteCode: (await dm.post("/invites", { uses: 1, campaignId: cidB })).data.code });
   beaChar = (await bea.post("/characters", { campaignId: cidB, data: { name: "Beatrix" } })).data.id;

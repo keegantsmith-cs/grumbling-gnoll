@@ -44,6 +44,8 @@ campaignRoutes.get("/campaigns", (req, res) => {
 });
 
 campaignRoutes.post("/campaigns", (req, res) => {
+  // Only the site owner (admin) starts campaigns: a DM can spend the AI budget.
+  if (!req.user!.is_admin) throw new HttpError(403, "Only the site owner can start a new campaign. Ask them to set one up for you.");
   const { name, description, rulesVersion } = req.body ?? {};
   if (typeof name !== "string" || !name.trim()) throw new HttpError(400, "Give the campaign a name");
   const rv = rulesVersion === "2024" ? "2024" : "2014";

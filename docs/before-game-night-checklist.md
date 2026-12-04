@@ -17,7 +17,7 @@ If that log says the disk is nearly full, delete old backups (`/var/backups/grum
 Follow **docs/server-safety.md** one block at a time: automatic security updates, blocking SSH guessing, a memory limit and sandbox for the site, web security headers, private backup files, and (optional) SSH keys only. Afterwards `bash /opt/grumbling-gnoll/deploy/harden.sh status` should show every line `[on]`. If it says the server wants a restart, run `reboot` on a quiet day, then check the site comes back.
 
 ## 1c. Two things to know from the security review
-- [ ] **Anyone who signs up with a valid invite can create their own campaign** and use the AI on your monthly budget (up to your cap). Fine for friends; if you'd rather only you can, tell me and it's a one-line change. Keep your monthly limit in **Account → AI settings** at a number you're happy with.
+- [x] **Only you (the admin) can create campaigns now.** Players who sign up with an invite can join campaigns but don't see the "+ New campaign" button, and the server refuses it too. Campaigns that already exist keep their DMs. A DM who isn't you sees only their own campaign's AI request count in the Assistant, never the server-wide spending. Keep your monthly limit in **Account → AI settings** at a number you're happy with.
 - [ ] **Never open port 3000 in the DigitalOcean firewall.** Only 22, 80 and 443 should be open (the setup script does this on the server itself; check the DigitalOcean "Networking → Firewalls" page too if you made one).
 
 ## 2. With your real API key (about 30 minutes)

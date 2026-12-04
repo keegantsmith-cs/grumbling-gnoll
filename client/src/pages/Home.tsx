@@ -45,9 +45,9 @@ export function Home() {
     <div className="page">
       <div className="row page-head">
         <h1 className="grow">Your campaigns</h1>
-        <button className="primary" aria-expanded={creating} onClick={() => setCreating(!creating)}>{creating ? "Close" : "+ New campaign"}</button>
+        {!!status.user?.is_admin && <button className="primary" aria-expanded={creating} onClick={() => setCreating(!creating)}>{creating ? "Close" : "+ New campaign"}</button>}
       </div>
-      {creating && (
+      {creating && !!status.user?.is_admin && (
         <form className="card" onSubmit={create}>
           {error && <div className="error">{error}</div>}
           <div className="row top">
@@ -77,7 +77,7 @@ export function Home() {
           </div>
         ))}
         </div>
-      {campaigns.data?.length === 0 && <div className="empty"><b>No campaigns yet.</b><br />Press "+ New campaign" to start one, or ask your DM to send you an invite link.</div>}
+      {campaigns.data?.length === 0 && <div className="empty"><b>No campaigns yet.</b><br />{status.user?.is_admin ? <>Press "+ New campaign" to start one.</> : <>Ask your DM to send you an invite link.</>}</div>}
 
       <hr />
       <div className="row page-head">

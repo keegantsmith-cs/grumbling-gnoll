@@ -60,6 +60,7 @@ before(async () => {
   await jo.post("/register", { username: "joanna", displayName: "Jo", password: "password1", inviteCode: code });
   const ec = (await dm.post("/invites", { uses: 1 })).data.code;
   await eve.post("/register", { username: "eve", displayName: "Eve", password: "password1", inviteCode: ec });
+  { const adb = new (await import("better-sqlite3")).default(path.join(dataDir, "grumbling-gnoll.db")); adb.prepare("UPDATE users SET is_admin = 1 WHERE username = ?").run("eve"); adb.close(); } // only admins start campaigns
   eveCid = (await eve.post("/campaigns", { name: "Eve's table", rulesVersion: "2014" })).data.id;
   samChar = (await sam.post("/characters", { campaignId: cid, data: { name: "Mirabel" } })).data.id;
   joChar = (await jo.post("/characters", { campaignId: cid, data: { name: "Bram" } })).data.id;
