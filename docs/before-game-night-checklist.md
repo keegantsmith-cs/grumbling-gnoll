@@ -16,6 +16,10 @@ If that log says the disk is nearly full, delete old backups (`/var/backups/grum
 ## 1b. Server safety (once, 15 minutes, not on game day)
 Follow **docs/server-safety.md** one block at a time: automatic security updates, blocking SSH guessing, a memory limit and sandbox for the site, web security headers, private backup files, and (optional) SSH keys only. Afterwards `bash /opt/grumbling-gnoll/deploy/harden.sh status` should show every line `[on]`. If it says the server wants a restart, run `reboot` on a quiet day, then check the site comes back.
 
+**Done on the droplet (5 Dec):** automatic updates, SSH guess-blocking, memory limit and sandbox, HTTPS security headers and the locked-down `.env` are all `[on]`; the site listens only on 127.0.0.1:3000 and answers over HTTPS with the security headers. Still to do:
+- [ ] `reboot` on a quiet day (a new kernel is waiting), then open the site and check it comes back by itself.
+- [ ] Optional, last: `harden.sh ssh` (SSH keys only). First open a second terminal and prove your SSH key login works, or you could lock yourself out.
+
 ## 1c. Two things to know from the security review
 - [x] **Only you (the admin) can create campaigns now.** Players who sign up with an invite can join campaigns but don't see the "+ New campaign" button, and the server refuses it too. Campaigns that already exist keep their DMs. A DM who isn't you sees only their own campaign's AI request count in the Assistant, never the server-wide spending. Keep your monthly limit in **Account → AI settings** at a number you're happy with.
 - [ ] **Port 3000 is now closed to the outside by the site itself, too.** After `deploy/update.sh` the site only listens on the server's private loopback address (127.0.0.1), so only Caddy can reach it, even if a firewall rule were wrong. Still never open port 3000 in the DigitalOcean firewall (only 22, 80 and 443). After updating, open the site in your browser and check the table loads; that proves Caddy still reaches it. To undo: add the line `Environment=HOST=0.0.0.0` to the service (`sudo systemctl edit grumbling-gnoll`), then `sudo systemctl restart grumbling-gnoll`.
