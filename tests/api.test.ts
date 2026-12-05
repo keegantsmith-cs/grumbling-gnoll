@@ -284,6 +284,17 @@ test("DM notes and suggestions never reach the AI prompts that players read", as
   assert.equal(pub.adventure, undefined);
 });
 
+test("An NPC's Secret line stays with the DM even when players can see the NPC", async () => {
+  const md = "# Maeve\n*Fence* · wary\n\nA thin woman.\n\n**Wants:** coin\n\n**Secret:** She sold the duke's ring to the Hollow Hand.\n\n**Sample lines:**\n- \"Hello.\"";
+  await dm.post(`/campaigns/${campaignId}/compendium`, { kind: "npc", name: "Maeve", data: { markdown: md }, playerVisible: true });
+  const look = (await sam.get(`/campaigns/${campaignId}/compendium/lookup?kind=npc&name=maeve`)).data;
+  assert.ok(look.data.markdown.includes("**Wants:** coin") && look.data.markdown.includes("Sample lines"));
+  assert.equal(JSON.stringify(look).includes("Hollow Hand") || JSON.stringify(look).includes("Secret"), false);
+  assert.equal(has((await sam.get(`/campaigns/${campaignId}/compendium`)).data, "Hollow Hand"), false);
+  assert.equal(has((await sam.get(`/campaigns/${campaignId}/compendium/search?kind=npc&q=maeve`)).data, "Hollow Hand"), false);
+  assert.ok((await dm.get(`/campaigns/${campaignId}/compendium/lookup?kind=npc&name=maeve`)).data.data.markdown.includes("Hollow Hand"));
+});
+
 test("NPC stat blocks don't leak through Compendium lookup or search", async () => {
   await dm.post(`/campaigns/${campaignId}/compendium`, { kind: "npc", name: "Vorna", data: { markdown: "A guard", statblock: { hit_points: 77 }, statReference: "Veteran p.350" }, playerVisible: true });
   const look = (await sam.get(`/campaigns/${campaignId}/compendium/lookup?kind=npc&name=vorna`)).data;

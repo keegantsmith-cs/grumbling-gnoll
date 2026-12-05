@@ -34,7 +34,7 @@ None of these were run against the real AI. Note the cost shown in **Account →
 - [ ] **Session recap** (🧙 AI Assistant → Session recaps): it should mention your fights and contain no DM secrets. Press **Share with players**; each player should get a "Previously on…" card once.
 - [ ] **🎻 The Bard's line:** tick "The Bard's line" in campaign Settings (it's off by default). In a practice fight, roll a natural 20, let a hero drop to 0 HP, and finish the fight with someone standing. Each should get one short line in chat. Tell me if the style isn't to your taste and I'll tune it. It never hears monster names or your notes.
 - [ ] **🔦 Spotlight → 💡 Idea for this spot:** try it with a real map and a hero standing in a described area. Only you see it.
-- [ ] **AI-made NPCs have a "Secret" line.** If you tick "Players can see" on one, players read the Secret line too. Edit it out first.
+- [ ] **AI-made NPCs have a "Secret" line.** When you tick "Players can see", players now see the NPC without the Secret line (you still see it). Check once with a test player.
 - [ ] If an AI button ever says the account is out of credit, add credit at console.anthropic.com. The rest of the site keeps working.
 
 ## 3. On a real tablet or iPad

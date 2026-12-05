@@ -28,6 +28,25 @@ const entryOut = (e: any) => ({
   createdAt: e.created_at,
 });
 
+/**
+ * Takes the "Secret" part out of an NPC's write-up (the AI writes "**Secret:** ..." as its own paragraph,
+ * and some write-ups use a "## Secret" heading with paragraphs under it). Only used for players.
+ */
+export function stripSecret(markdown: string): string {
+  const blocks = markdown.split(/\n\s*\n/);
+  const out: string[] = [];
+  let skippingSection = false;
+  for (const b of blocks) {
+    const first = b.trimStart();
+    const heading = /^#{1,6}\s/.test(first);
+    if (heading) skippingSection = false;
+    if (/^(#{1,6}\s*)?(\*\*|__|\*|_)?\s*secrets?\b/i.test(first)) { skippingSection = heading; continue; }
+    if (skippingSection) continue;
+    out.push(b);
+  }
+  return out.join("\n\n");
+}
+
 /** What a viewer may see of an entry: NPC stat blocks and stat references stay with the DM. */
 function forViewer<T extends { kind: string; status?: string; data: Record<string, any> }>(e: T, isDM: boolean): T {
   if (isDM) return e;
@@ -35,7 +54,10 @@ function forViewer<T extends { kind: string; status?: string; data: Record<strin
   // "Conversion notes (for you)" are the DM's judgement-call notes: players never get them on shared entries
   // (a player's own pending draft keeps them, because the draft screen shows them to its author)
   if (e.status !== "draft" && "conversion_notes" in data) { const { conversion_notes: _c, ...rest } = data; data = rest; }
-  if (e.kind === "npc") { const { statblock: _s, statReference: _r, ...rest } = data; data = rest; }
+  if (e.kind === "npc") {
+    const { statblock: _s, statReference: _r, ...rest } = data;
+    data = typeof rest.markdown === "string" ? { ...rest, markdown: stripSecret(rest.markdown) } : rest; // the Secret line is for the DM only
+  }
   return data === e.data ? e : { ...e, data };
 }
 
