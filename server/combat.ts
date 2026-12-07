@@ -15,6 +15,7 @@ import {
 } from "../shared/combat.ts";
 import { srdMonster, srdSpell } from "./routes/srd.ts";
 import { recordStat } from "./stats.ts";
+import { pullTokenToSheet } from "./sheetsync.ts";
 
 
 /** Loaded once per request: the sheet of a player's character, with its derived numbers. */
@@ -382,10 +383,14 @@ function addCondition(t: Row, name: string) {
   if (!list.some((c) => c.toLowerCase() === name.toLowerCase())) list.push(name);
   t.conditions = list.join(", ").slice(0, 200);
   run("UPDATE tokens SET conditions = ? WHERE id = ?", t.conditions, t.id);
+  const cid = pullTokenToSheet(t.id);
+  if (cid) notify(cid, "characters");
 }
 function removeCondition(t: Row, name: string) {
   t.conditions = condList(t).filter((c) => c.toLowerCase() !== name.toLowerCase()).join(", ");
   run("UPDATE tokens SET conditions = ? WHERE id = ?", t.conditions, t.id);
+  const cid = pullTokenToSheet(t.id);
+  if (cid) notify(cid, "characters");
 }
 
 export interface DamageRequest { parts?: { amount: number; type?: string }[]; amount?: number; type?: string; half?: boolean; magical?: boolean; crit?: boolean; ignoreDefenses?: boolean; source?: string; attackerId?: number; action?: string }

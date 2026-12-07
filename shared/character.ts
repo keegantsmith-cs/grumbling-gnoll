@@ -77,6 +77,20 @@ export interface Attack {
   bonus: string; // e.g. "+5" or blank to calculate
   damage: string; // e.g. "1d8+3 slashing"
   notes: string;
+  /** 2024 rules: the weapon mastery property this character can use with the weapon (e.g. "Sap"). Optional. */
+  mastery?: string;
+}
+
+/** A feature you can use only so many times between rests (Rage, Ki, Channel Divinity, Bardic Inspiration...). */
+export interface Resource {
+  id: string;
+  name: string;
+  max: number;
+  /** Uses spent so far: an in-play value, saved straight away like HP */
+  used: number;
+  /** When the uses come back. "manual" = never on its own (the player resets it, e.g. "once per week") */
+  reset: "short" | "long" | "manual";
+  note: string;
 }
 
 export interface Spell {
@@ -115,6 +129,14 @@ export interface CharacterData {
   deathSaves: { successes: number; failures: number };
   spellSlotsUsed: number[]; // index 0 = 1st level
   pactSlotsUsed: number;
+  /** Limited-use features (name, uses, when they reset). Added after launch: older sheets simply have none. */
+  resources: Resource[];
+  /** Conditions on the character, in the same words the table uses ("Poisoned", "Prone", or a custom one) */
+  conditions: string[];
+  /** 0 to 6 */
+  exhaustion: number;
+  /** Hit dice spent since the last long rest, by die size: { d8: 1 } */
+  hitDiceUsed: Record<string, number>;
   attacks: Attack[];
   spells: Spell[];
   inventory: InventoryItem[];
@@ -155,6 +177,10 @@ export function blankCharacter(rulesVersion: RulesVersion = "2014"): CharacterDa
     deathSaves: { successes: 0, failures: 0 },
     spellSlotsUsed: [0, 0, 0, 0, 0, 0, 0, 0, 0],
     pactSlotsUsed: 0,
+    resources: [],
+    conditions: [],
+    exhaustion: 0,
+    hitDiceUsed: {},
     attacks: [],
     spells: [],
     inventory: [],
@@ -184,6 +210,11 @@ export function normalizeCharacter(raw: unknown, fallbackRules: RulesVersion = "
     overrides: { ...(d.overrides ?? {}) },
     classes: Array.isArray(d.classes) && d.classes.length ? d.classes : base.classes,
     spellSlotsUsed: Array.isArray(d.spellSlotsUsed) ? d.spellSlotsUsed : base.spellSlotsUsed,
+    pactSlotsUsed: Number(d.pactSlotsUsed) || 0,
+    resources: cleanResources(d.resources),
+    conditions: Array.isArray(d.conditions) ? [...new Set(d.conditions.map((x) => String(x).trim().slice(0, 30)).filter(Boolean))].slice(0, 20) : [],
+    exhaustion: Math.max(0, Math.min(6, Math.round(Number(d.exhaustion) || 0))),
+    hitDiceUsed: cleanHitDiceUsed(d.hitDiceUsed),
     attacks: Array.isArray(d.attacks) ? d.attacks : [],
     spells: Array.isArray(d.spells) ? d.spells : [],
     inventory: Array.isArray(d.inventory) ? d.inventory : [],
@@ -191,6 +222,50 @@ export function normalizeCharacter(raw: unknown, fallbackRules: RulesVersion = "
     skillProficiencies: Array.isArray(d.skillProficiencies) ? d.skillProficiencies : [],
     skillExpertise: Array.isArray(d.skillExpertise) ? d.skillExpertise : [],
   };
+}
+
+/** Tidy a list of limited-use features: sensible limits, unique ids, uses never above the maximum. */
+export function cleanResources(raw: unknown): Resource[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: Resource[] = [];
+  for (const r of raw.slice(0, 40)) {
+    if (!r || typeof r !== "object") continue;
+    const x = r as Partial<Resource>;
+    const max = Math.max(1, Math.min(99, Math.round(Number(x.max)) || 1));
+    let id = String(x.id ?? "").replace(/[^\w-]/g, "").slice(0, 24);
+    if (!id || seen.has(id)) id = `r${out.length + 1}${Math.random().toString(36).slice(2, 6)}`;
+    seen.add(id);
+    out.push({
+      id,
+      name: String(x.name ?? "").slice(0, 60),
+      max,
+      used: Math.max(0, Math.min(max, Math.round(Number(x.used)) || 0)),
+      reset: x.reset === "short" || x.reset === "manual" ? x.reset : "long",
+      note: String(x.note ?? "").slice(0, 200),
+    });
+  }
+  return out;
+}
+
+function cleanHitDiceUsed(raw: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (raw && typeof raw === "object") {
+    for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+      if (/^d(4|6|8|10|12|20)$/.test(k)) { const n = Math.max(0, Math.min(40, Math.round(Number(v)) || 0)); if (n) out[k] = n; }
+    }
+  }
+  return out;
+}
+
+/** The character's hit dice as pools by die size, biggest first: [{ die: 10, total: 3 }, { die: 8, total: 2 }]. */
+export function hitDicePools(c: CharacterData): { die: number; total: number }[] {
+  const pools = new Map<number, number>();
+  for (const cl of c.classes) {
+    const lv = Math.max(0, Math.round(Number(cl.level)) || 0);
+    if (lv > 0) pools.set(classInfo(cl.name)?.hitDie ?? 8, (pools.get(classInfo(cl.name)?.hitDie ?? 8) ?? 0) + lv);
+  }
+  return [...pools.entries()].sort((a, b) => b[0] - a[0]).map(([die, total]) => ({ die, total }));
 }
 
 export const mod = (score: number) => Math.floor((score - 10) / 2);
@@ -417,8 +492,15 @@ export function classSummary(c: CharacterData) {
 }
 
 /** A readable list of what changed between two versions, for the DM approval screen. */
-export function diffCharacter(before: CharacterData | null, after: CharacterData): string[] {
-  if (!before) return ["New character"];
+/** The same sheet without values that change every session (HP, slots, uses, conditions...), so they never look like edits. */
+function withoutPlay(c: CharacterData): unknown {
+  const { deathSaves: _d, spellSlotsUsed: _s, pactSlotsUsed: _p, conditions: _c, exhaustion: _e, hitDiceUsed: _h, inspiration: _i, ...rest } = c;
+  return { ...rest, hp: { max: c.hp.max }, resources: (c.resources ?? []).map(({ used: _u, ...r }) => r) };
+}
+
+export function diffCharacter(beforeSheet: CharacterData | null, afterSheet: CharacterData): string[] {
+  if (!beforeSheet) return ["New character"];
+  const before = withoutPlay(beforeSheet) as CharacterData, after = withoutPlay(afterSheet) as CharacterData;
   const out: string[] = [];
   const walk = (a: unknown, b: unknown, path: string) => {
     if (JSON.stringify(a) === JSON.stringify(b)) return;

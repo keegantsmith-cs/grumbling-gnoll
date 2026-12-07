@@ -10,6 +10,7 @@ import { freeSpots } from "../shared/placement.ts";
 import { discordChat, discordCombatEnd, discordTurn } from "./discord.ts";
 import { publicHealth, registerCombat, turnChanged, loadSheet } from "./combat.ts";
 import { recordStat, ensureEncounter, endEncounter } from "./stats.ts";
+import { pullTokenToSheet } from "./sheetsync.ts";
 import { ambienceState } from "./ambience.ts";
 import { bardMoment } from "./bard.ts";
 import { breakState, suspenseState } from "./scene.ts";
@@ -531,6 +532,8 @@ export function initRealtime(server: HttpServer) {
         }
       }
       run(`UPDATE tokens SET ${keys.map((k) => `${k} = ?`).join(", ")} WHERE id = ?`, ...keys.map((k) => fields[k]), t.id);
+      // Conditions typed on the token also show on the character's sheet
+      if (fields.conditions !== undefined && t.character_id) { const cid = pullTokenToSheet(t.id); if (cid) notify(cid, "characters"); }
       // Showing or hiding a token does the same to its place in the turn order
       if (fields.hidden !== undefined && fields.hidden !== t.hidden) {
         const c = one("SELECT initiative FROM campaigns WHERE id = ?", d.campaignId)!;

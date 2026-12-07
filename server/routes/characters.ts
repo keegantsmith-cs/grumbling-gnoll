@@ -10,6 +10,8 @@ import { discordAlertDM } from "../discord.ts";
 import { characterSheetPdf } from "../sheetpdf.ts";
 import { journalDigest } from "../journal.ts";
 import { classSummary, derive, diffCharacter, normalizeCharacter, type CharacterData, type RulesVersion } from "../../shared/character.ts";
+import { longRest, restorePlay, shortRest, snapshotPlay, type PlayState } from "../../shared/rest.ts";
+import { pushSheetToTokens } from "../sheetsync.ts";
 
 export const characterRoutes = Router();
 characterRoutes.use(requireUser);
@@ -263,6 +265,15 @@ characterRoutes.patch("/characters/:id/play", (req, res) => {
   if (Array.isArray(b.spellSlotsUsed)) data.spellSlotsUsed = b.spellSlotsUsed.slice(0, 9).map((n: unknown) => Math.max(0, Number(n) || 0));
   if (b.pactSlotsUsed !== undefined) data.pactSlotsUsed = Math.max(0, Number(b.pactSlotsUsed) || 0);
   if (b.inspiration !== undefined) data.inspiration = !!b.inspiration;
+  // Uses of limited-use features: { featureId: usesSpent }. Only features already on the approved sheet can be spent.
+  if (b.resourcesUsed && typeof b.resourcesUsed === "object") {
+    for (const r of data.resources) {
+      if (r.id in b.resourcesUsed) r.used = Math.max(0, Math.min(r.max, Math.round(Number(b.resourcesUsed[r.id])) || 0));
+    }
+  }
+  if (Array.isArray(b.conditions)) data.conditions = normalizeCharacter({ ...data, conditions: b.conditions }).conditions;
+  if (b.exhaustion !== undefined) data.exhaustion = Math.max(0, Math.min(6, Math.round(Number(b.exhaustion)) || 0));
+  if (b.hitDiceUsed && typeof b.hitDiceUsed === "object") data.hitDiceUsed = normalizeCharacter({ ...data, hitDiceUsed: b.hitDiceUsed }).hitDiceUsed;
   if (typeof b.notes === "string") data.notes = b.notes.slice(0, 50000);
   if (typeof b.fullBodyUrl === "string") {
     const u = b.fullBodyUrl.trim();
@@ -285,9 +296,44 @@ characterRoutes.patch("/characters/:id/play", (req, res) => {
     run("UPDATE tokens SET hp = ? WHERE character_id = ?", data.hp.current, c.id);
     if (c.campaign_id) broadcastMap(c.campaign_id);
   }
+  // Conditions and exhaustion on the sheet also show on the character's token at the table
+  if (b.conditions !== undefined || b.exhaustion !== undefined) {
+    if (pushSheetToTokens(c.id, data.conditions, data.exhaustion) && c.campaign_id) broadcastMap(c.campaign_id);
+  }
   if (c.campaign_id) notify(c.campaign_id, "characters");
   res.json({ ok: true });
 });
+
+// Short rest / long rest. The rules are worked out here (shared/rest.ts); the answer says what changed and carries
+// a snapshot so "Undo" can put everything back.
+characterRoutes.post("/characters/:id/rest", (req, res) => {
+  const { c } = loadCharacter(num(req.params.id), req.user!.id, true);
+  const before = normalizeCharacter(parseJSON(c.data, {}), rulesOf(c.campaign_id));
+  const kind = req.body?.kind;
+  if (kind !== "short" && kind !== "long") throw new HttpError(400, "Choose a short rest or a long rest");
+  const spend: Record<string, number> = {};
+  if (kind === "short" && req.body?.spend && typeof req.body.spend === "object") {
+    for (const [k, v] of Object.entries(req.body.spend as Record<string, unknown>)) if (/^d\d+$/.test(k)) spend[k] = Math.max(0, Math.round(Number(v)) || 0);
+  }
+  const result = kind === "short" ? shortRest(before, spend) : longRest(before);
+  savePlayState(c, result.data);
+  res.json({ ok: true, kind, lines: result.lines, warning: result.warning ?? null, undo: snapshotPlay(before), data: result.data });
+});
+
+characterRoutes.post("/characters/:id/rest/undo", (req, res) => {
+  const { c } = loadCharacter(num(req.params.id), req.user!.id, true);
+  const now = normalizeCharacter(parseJSON(c.data, {}), rulesOf(c.campaign_id));
+  const restored = restorePlay(now, (req.body?.undo ?? {}) as PlayState);
+  savePlayState(c, restored);
+  res.json({ ok: true, data: restored });
+});
+
+/** Save in-play values straight away and bring the character's tokens (HP, conditions) and open sheets up to date. */
+function savePlayState(c: Row, data: CharacterData) {
+  run("UPDATE characters SET data = ?, updated_at = datetime('now') WHERE id = ?", JSON.stringify(data), c.id);
+  const changed = pushSheetToTokens(c.id, data.conditions, data.exhaustion, data.hp.current);
+  if (c.campaign_id) { if (changed) broadcastMap(c.campaign_id); notify(c.campaign_id, "characters"); }
+}
 
 // Bring a character into another campaign (copy). Gets an automatic AI rules check.
 // Ask the AI for a picture description to paste into an image generator
@@ -697,6 +743,10 @@ characterRoutes.post("/changes/:changeId/approve", (req, res) => {
     data.spellSlotsUsed = cur.spellSlotsUsed;
     data.pactSlotsUsed = cur.pactSlotsUsed;
     data.inspiration = cur.inspiration;
+    data.conditions = cur.conditions;
+    data.exhaustion = cur.exhaustion;
+    data.hitDiceUsed = cur.hitDiceUsed;
+    for (const r of data.resources) { const was = cur.resources.find((x) => x.id === r.id); if (was) r.used = Math.min(r.max, was.used); }
   }
   run("UPDATE characters SET data = ?, name = ?, status = 'approved', updated_at = datetime('now') WHERE id = ?", JSON.stringify(data), data.name, ch.character_id);
   run("UPDATE character_changes SET status = 'approved', dm_comment = ?, ai_fix_applied = ?, reviewed_at = datetime('now') WHERE id = ?", String(req.body?.comment ?? "").slice(0, 2000), useAiFix ? 1 : 0, ch.id);
