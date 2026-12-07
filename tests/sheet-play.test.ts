@@ -144,3 +144,19 @@ test("old sheets without any of the new fields still open", async () => {
   const got = (await sam.get(`/characters/${id}`)).data.data;
   assert.deepEqual([got.resources, got.conditions, got.exhaustion], [[], [], 0]);
 });
+
+test("the PDF link takes the download options, and only people who may see the character can use it", async () => {
+  const asBytes = async (c: Client, q = "") => { const r = await fetch(`${B}/characters/${charId}/pdf${q}`, { headers: { cookie: c.cookie } }); return { status: r.status, type: r.headers.get("content-type"), bytes: Buffer.from(await r.arrayBuffer()) }; };
+  const plain = await asBytes(sam);
+  assert.equal(plain.status, 200);
+  assert.equal(plain.type, "application/pdf");
+  const full = await asBytes(sam, "?printer=1&cards=1&ref=1&large=1&fillable=1");
+  assert.equal(full.status, 200);
+  assert.ok(full.bytes.length > plain.bytes.length);
+  assert.equal((await asBytes(dm)).status, 200);
+  assert.equal((await asBytes(jo)).status, 200); // approved character: the rest of the party can print it
+  const outsider = new Client();
+  const code = (await dm.post("/invites", { uses: 1 })).data.code;
+  await outsider.post("/register", { username: "stranger", password: "password1", inviteCode: code });
+  assert.equal((await asBytes(outsider)).status, 404);
+});
