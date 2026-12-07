@@ -156,21 +156,23 @@ export function PlayView({ id, d, dv, live, canEdit, play, roll, onData, toast, 
       <div className="card play-hp">
         <div className="play-hp-top">
           <div className="play-hp-num" aria-live="polite"><span className="big">{d.hp.current}</span><span className="muted"> / {maxHp}</span>{d.hp.temp > 0 && <span className="pill"> +{d.hp.temp} temp</span>}</div>
-          <div className="play-vitals">
-            <button type="button" className="stat-box" onClick={() => roll(`1d20${dv.initiative >= 0 ? "+" : ""}${dv.initiative}`, `${name}: Initiative`)} title="Roll initiative"><div className="v">{fmtMod(dv.initiative)}</div><div className="k">Init</div></button>
-            <div className="stat-box"><div className="v">{dv.ac}</div><div className="k">AC</div></div>
-            <div className="stat-box"><div className="v">{d.speed}</div><div className="k">Speed</div></div>
-            <div className="stat-box"><div className="v">{dv.passivePerception}</div><div className="k">Passive Perc.</div></div>
+          <div className="play-hp-buttons" role="group" aria-label="Change hit points">
+            {[-5, -1, 1, 5].map((n) => <button key={n} type="button" className={n < 0 ? "hp-down" : "hp-up"} disabled={!canEdit} onClick={() => setHp(d.hp.current + n)}>{n > 0 ? `+${n}` : `−${-n}`}</button>)}
           </div>
         </div>
         <div className="hp-bar" role="img" aria-label={`${d.hp.current} of ${maxHp} hit points`}><div className="hp-fill" style={{ width: `${hpPct}%` }} /></div>
-        <div className="play-hp-buttons" role="group" aria-label="Change hit points">
-          {[-5, -1, 1, 5].map((n) => <button key={n} type="button" className={n < 0 ? "hp-down" : "hp-up"} disabled={!canEdit} onClick={() => setHp(d.hp.current + n)}>{n > 0 ? `+${n}` : `−${-n}`}</button>)}
-          <form className="play-hp-custom" onSubmit={(e) => { e.preventDefault(); const n = Number(custom); if (Number.isFinite(n) && n !== 0) setHp(d.hp.current + n); setCustom(""); }}>
-            <input inputMode="numeric" aria-label="Amount of damage or healing (use a minus for damage)" placeholder="± amount" value={custom} onChange={(e) => setCustom(e.target.value.replace(/[^\d+-]/g, ""))} disabled={!canEdit} />
-            <button className="small" disabled={!canEdit || !custom}>Apply</button>
-          </form>
+      </div>
+      <div className="card play-vitals-card">
+        <div className="play-vitals">
+          <button type="button" className="stat-box" onClick={() => roll(`1d20${dv.initiative >= 0 ? "+" : ""}${dv.initiative}`, `${name}: Initiative`)} title="Roll initiative"><div className="v">{fmtMod(dv.initiative)}</div><div className="k">Init</div></button>
+          <div className="stat-box"><div className="v">{dv.ac}</div><div className="k">AC</div></div>
+          <div className="stat-box"><div className="v">{d.speed}</div><div className="k">Speed</div></div>
+          <div className="stat-box"><div className="v">{dv.passivePerception}</div><div className="k">Passive Perc.</div></div>
         </div>
+        <form className="play-hp-custom" onSubmit={(e) => { e.preventDefault(); const n = Number(custom); if (Number.isFinite(n) && n !== 0) setHp(d.hp.current + n); setCustom(""); }}>
+          <input inputMode="numeric" aria-label="Amount of damage or healing (use a minus for damage)" placeholder="Other amount, e.g. -12" value={custom} onChange={(e) => setCustom(e.target.value.replace(/[^\d+-]/g, ""))} disabled={!canEdit} />
+          <button className="small" disabled={!canEdit || !custom}>Apply</button>
+        </form>
         <div className="row" style={{ gap: 10, alignItems: "center", marginTop: 8 }}>
           <label className="inline">Temp HP <input type="number" min={0} value={d.hp.temp} style={{ width: 70 }} disabled={!canEdit} onChange={(e) => { const temp = Math.max(0, Number(e.target.value) || 0); play({ hp: { temp } }, { hp: { ...d.hp, temp } }); }} /></label>
           <label className="inline"><input type="checkbox" checked={d.inspiration} disabled={!canEdit} onChange={(e) => play({ inspiration: e.target.checked }, { inspiration: e.target.checked })} /> {d.rulesVersion === "2024" ? "Heroic Inspiration" : "Inspiration"}</label>

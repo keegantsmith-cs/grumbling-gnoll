@@ -7,7 +7,12 @@
 .play-card > h3 { margin-bottom: 8px; }
 .play-card > summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; gap: 8px; }
 .play-sub { margin: 10px 0 4px; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
-.play-hp { position: sticky; top: 0; z-index: 20; margin: 0; box-shadow: 0 4px 12px #0008; }
+.play-hp { position: sticky; top: 0; z-index: 20; margin: 0; padding-top: 8px; padding-bottom: 8px; box-shadow: 0 4px 12px #0008; }
+.play-hp .hp-bar { margin: 6px 0 0; }
+.play-hp-top { flex-wrap: nowrap; }
+.play-hp-buttons { margin-left: auto; }
+.play-vitals-card { margin: 0; }
+.play-vitals-card .play-hp-custom { margin: 10px 0 0; width: 100%; }
 .play-hp-top { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .play-hp-num .big { font: 700 38px/1 Cinzel, Georgia, serif; color: var(--gold); }
 .play-vitals { display: flex; gap: 6px; margin-left: auto; }
@@ -18,7 +23,7 @@
 .hp-bar { height: 8px; background: #0006; border-radius: 4px; margin: 8px 0; overflow: hidden; }
 .hp-fill { height: 100%; background: linear-gradient(90deg, var(--red), var(--green)); background-size: 100vw 100%; transition: width .25s; }
 .play-hp-buttons { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-.play-hp-buttons > button { min-width: 56px; min-height: 46px; font-size: 17px; font-weight: 700; }
+.play-hp-buttons > button { min-width: 48px; min-height: 44px; font-size: 17px; font-weight: 700; }
 .play-hp-buttons .hp-down { border-color: var(--red); color: #ffb4a3; }
 .play-hp-buttons .hp-up { border-color: var(--green); color: #c3e6b8; }
 .play-hp-custom { display: flex; gap: 6px; margin-left: auto; }
@@ -37,10 +42,11 @@
 .play-row .slot { width: 26px; height: 26px; }
 @media (max-width: 700px) {
   .play-view { max-width: none; }
-  .play-hp-num .big { font-size: 34px; }
+  .play-hp-num .big { font-size: 30px; }
   .play-vitals { margin-left: 0; width: 100%; justify-content: space-between; }
   .play-vitals .stat-box { flex: 1 1 0; min-width: 0; }
-  .play-hp-buttons > button { flex: 1 1 0; }
+  .play-hp-buttons > button { flex: 0 0 auto; min-width: 46px; padding: 0 6px; }
+  .play-hp-num .pill { display: none; }
   .play-hp-custom { margin-left: 0; width: 100%; }
   .play-hp-custom input { flex: 1; }
   .play-row-actions { width: 100%; }
