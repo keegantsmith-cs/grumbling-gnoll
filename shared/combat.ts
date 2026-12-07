@@ -516,6 +516,8 @@ export interface Actor {
   /** Spell slots left per level 1-9 (characters) */
   slotsLeft?: number[];
   pactLeft?: { count: number; level: number };
+  /** Limited-use features from the character's sheet (Rage, Ki...), with the uses spent so far (characters only) */
+  resources?: { id: string; name: string; max: number; used: number; reset: "short" | "long" | "manual" }[];
   /** Timers on this creature: conditions and effects that should end at a certain turn */
   effects: { name: string; at: "start" | "end"; round: number; condition?: boolean }[];
 }

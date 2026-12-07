@@ -91,6 +91,8 @@ export interface Resource {
   /** When the uses come back. "manual" = never on its own (the player resets it, e.g. "once per week") */
   reset: "short" | "long" | "manual";
   note: string;
+  /** What it costs to use, so the Play view can list it under Bonus actions or Reactions. Blank = just a feature. */
+  use?: "action" | "bonus" | "reaction" | "free" | "";
 }
 
 export interface Spell {
@@ -243,6 +245,7 @@ export function cleanResources(raw: unknown): Resource[] {
       used: Math.max(0, Math.min(max, Math.round(Number(x.used)) || 0)),
       reset: x.reset === "short" || x.reset === "manual" ? x.reset : "long",
       note: String(x.note ?? "").slice(0, 200),
+      use: x.use === "action" || x.use === "bonus" || x.use === "reaction" || x.use === "free" ? x.use : "",
     });
   }
   return out;

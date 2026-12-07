@@ -62,6 +62,7 @@ export function buildActor(t: Row): Actor {
       proficiencyBonus: dv.proficiencyBonus, spellSaveDC: dv.spellSaveDC ?? null, rulesVersion: data.rulesVersion, used: {}, effects: effectsOf(t),
       slotsLeft: dv.spellSlots.map((n, i) => Math.max(0, n - (data.spellSlotsUsed[i] ?? 0))),
       pactLeft: dv.pact.count ? { count: Math.max(0, dv.pact.count - (data.pactSlotsUsed ?? 0)), level: dv.pact.level } : undefined,
+      resources: data.resources.filter((r) => r.name).map((r) => ({ id: r.id, name: r.name, max: r.max, used: r.used, reset: r.reset })),
     };
   }
   const m = monsterData(t);
@@ -323,6 +324,20 @@ export function registerCombat(socket: Socket) {
     }
     broadcastMap(cid);
     return { ok: true, warning };
+  }));
+
+  // Spending (or getting back) uses of a limited-use feature from the sheet: the sheet and the Combat tab share the same count
+  socket.on("combat:resource", (p: any, ack: unknown) => guard(ack, () => {
+    const t = mine(p);
+    const sheet = loadSheet(t.character_id);
+    if (!sheet) throw new Error("Only player characters have limited-use features");
+    const r = sheet.data.resources.find((x) => x.id === String(p?.id));
+    if (!r) throw new Error("That feature isn't on the character's sheet");
+    r.used = clampInt(p?.used, 0, r.max);
+    run("UPDATE characters SET data = ?, updated_at = datetime('now') WHERE id = ?", JSON.stringify(sheet.data), sheet.row.id);
+    broadcastMap(d.campaignId!);
+    notify(d.campaignId!, "characters");
+    return { ok: true, used: r.used };
   }));
 
   socket.on("combat:set", (p: any, ack: unknown) => guard(ack, () => {

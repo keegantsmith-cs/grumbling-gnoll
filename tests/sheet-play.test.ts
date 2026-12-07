@@ -160,3 +160,33 @@ test("the PDF link takes the download options, and only people who may see the c
   await outsider.post("/register", { username: "stranger", password: "password1", inviteCode: code });
   assert.equal((await asBytes(outsider)).status, 404);
 });
+
+test("the Combat tab and the sheet share feature uses, and only the character's player or the DM can change them", async () => {
+  const connect = async (c: Client) => {
+    const s: Socket = ioClient(`http://localhost:${PORT}`, { extraHeaders: { cookie: c.cookie }, transports: ["websocket"], forceNew: true });
+    const events: { name: string; data: any }[] = [];
+    s.onAny((name, data) => events.push({ name, data }));
+    await new Promise<void>((ok) => s.on("connect", () => ok()));
+    s.emit("join", campaignId);
+    await pause(500);
+    const tok = [...events].reverse().find((e) => e.name === "map")?.data.tokens.find((t: any) => t.name === "Brak");
+    return { s, tok, ask: (n: string, p: unknown) => new Promise<any>((ok) => s.emit(n, p, ok)) };
+  };
+  await sam.patch(`/characters/${charId}/play`, { resourcesUsed: { rage: 0, sw: 0 } });
+  const S = await connect(sam), J = await connect(jo);
+  assert.ok(S.tok, "Sam sees Brak's token");
+  const actor = (await S.ask("combat:actor", { tokenId: S.tok.id })).actor;
+  assert.deepEqual(actor.resources.map((r: any) => [r.id, r.max, r.used]), [["rage", 3, 0], ["sw", 1, 0]]);
+  // spend from the Combat tab: the sheet sees it
+  assert.ok((await S.ask("combat:resource", { tokenId: S.tok.id, id: "rage", used: 2 })).ok);
+  assert.equal((await sheet()).data.resources.find((r: any) => r.id === "rage").used, 2);
+  // spend from the sheet: the Combat tab sees it
+  await sam.patch(`/characters/${charId}/play`, { resourcesUsed: { rage: 3 } });
+  assert.equal((await S.ask("combat:actor", { tokenId: S.tok.id })).actor.resources.find((r: any) => r.id === "rage").used, 3);
+  // limits and strangers
+  assert.equal((await S.ask("combat:resource", { tokenId: S.tok.id, id: "rage", used: 99 })).used, 3);
+  assert.ok((await S.ask("combat:resource", { tokenId: S.tok.id, id: "nope", used: 1 })).error);
+  assert.ok((await J.ask("combat:resource", { tokenId: S.tok.id, id: "rage", used: 0 })).error);
+  assert.equal((await sheet()).data.resources.find((r: any) => r.id === "rage").used, 3);
+  S.s.close(); J.s.close();
+});

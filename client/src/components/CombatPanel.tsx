@@ -5,6 +5,7 @@ import { CONDITIONS, DAMAGE_TYPES, STANDARD_OPTIONS, type Actor, type CombatActi
 import type { CampaignSocket, InitEntry, Token } from "../socket";
 import type { Campaign } from "../pages/Campaign";
 import { useStatus } from "../hooks";
+import { Pips } from "./SheetPlay";
 
 /** Ids of the characters this person owns (to know which tokens they may act with). */
 export function useOwnedCharacterIds(campaignId: number, me: number) {
@@ -404,6 +405,20 @@ function Summary({ t, actor, isDM, emit, onDeath, onConc }: { t: Token; actor: A
         })}
         {actor.concentrating && <span className="pill warn cond-chip" title="Concentrating">🔵 {actor.concentrating} <button className="link" aria-label="Stop concentrating" onClick={() => emit("combat:set", { tokenId: t.id, concentrating: "" })}>✕</button></span>}
       </div>
+
+      {actor.kind === "character" && actor.resources && actor.resources.length > 0 && (
+        <div className="combat-resources" aria-label="Limited-use features">
+          {actor.resources.map((r) => (
+            <div key={r.id} className="row" style={{ gap: 8, alignItems: "center", margin: "4px 0" }}>
+              <b style={{ minWidth: 110 }}>{r.name}</b>
+              {r.max <= 12
+                ? <Pips n={r.max} filled={r.used} color="#e3b866" label={`${r.name} uses`} onSet={(v) => emit("combat:resource", { tokenId: t.id, id: r.id, used: v })} />
+                : <span>{r.used} / {r.max} used <button className="small" aria-label={`${r.name}: one more used`} onClick={() => emit("combat:resource", { tokenId: t.id, id: r.id, used: Math.min(r.max, r.used + 1) })}>+</button></span>}
+              <span className="muted" style={{ fontSize: 12 }}>{r.reset === "manual" ? "" : r.reset === "short" ? "short rest" : "long rest"}</span>
+            </div>
+          ))}
+        </div>
+      )}
 
       <details className="combat-more">
         <summary>＋ Condition, timer &amp; concentration</summary>

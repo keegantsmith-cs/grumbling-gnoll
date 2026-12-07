@@ -296,6 +296,8 @@ characterRoutes.patch("/characters/:id/play", (req, res) => {
     run("UPDATE tokens SET hp = ? WHERE character_id = ?", data.hp.current, c.id);
     if (c.campaign_id) broadcastMap(c.campaign_id);
   }
+  // The Combat tab shows the same feature uses, so tell it to look again
+  if (b.resourcesUsed && c.campaign_id) broadcastMap(c.campaign_id);
   // Conditions and exhaustion on the sheet also show on the character's token at the table
   if (b.conditions !== undefined || b.exhaustion !== undefined) {
     if (pushSheetToTokens(c.id, data.conditions, data.exhaustion) && c.campaign_id) broadcastMap(c.campaign_id);

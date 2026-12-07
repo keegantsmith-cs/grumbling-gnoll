@@ -1,0 +1,52 @@
+/* The Play view of the character sheet (phone first) */
+.view-switch { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; margin: 4px 0 10px; }
+.view-switch button { border: 0; border-radius: 0; background: transparent; padding: 8px 22px; min-height: 40px; font-weight: 600; color: var(--muted); }
+.view-switch button[aria-selected="true"] { background: var(--gold); color: #2a1d08; }
+.play-view { display: grid; gap: 10px; max-width: 760px; }
+.play-card { margin: 0; }
+.play-card > h3 { margin-bottom: 8px; }
+.play-card > summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; gap: 8px; }
+.play-sub { margin: 10px 0 4px; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+.play-hp { position: sticky; top: 0; z-index: 20; margin: 0; box-shadow: 0 4px 12px #0008; }
+.play-hp-top { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.play-hp-num .big { font: 700 38px/1 Cinzel, Georgia, serif; color: var(--gold); }
+.play-vitals { display: flex; gap: 6px; margin-left: auto; }
+.play-vitals .stat-box { padding: 4px 8px; min-width: 56px; cursor: default; color: inherit; }
+.play-vitals button.stat-box { cursor: pointer; }
+.play-vitals .stat-box .v { font-size: 18px; }
+.play-vitals .stat-box .k { font-size: 10px; }
+.hp-bar { height: 8px; background: #0006; border-radius: 4px; margin: 8px 0; overflow: hidden; }
+.hp-fill { height: 100%; background: linear-gradient(90deg, var(--red), var(--green)); background-size: 100vw 100%; transition: width .25s; }
+.play-hp-buttons { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.play-hp-buttons > button { min-width: 56px; min-height: 46px; font-size: 17px; font-weight: 700; }
+.play-hp-buttons .hp-down { border-color: var(--red); color: #ffb4a3; }
+.play-hp-buttons .hp-up { border-color: var(--green); color: #c3e6b8; }
+.play-hp-custom { display: flex; gap: 6px; margin-left: auto; }
+.play-hp-custom input { width: 92px; min-height: 40px; }
+.play-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.play-card > h3 + .play-row, .play-card > .play-row:first-child { border-top: 0; }
+.play-row-main { flex: 1 1 180px; min-width: 0; }
+.play-row-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.play-row.dim { opacity: .55; }
+.play-roll, .play-cast { min-height: 42px; padding: 6px 12px; font-weight: 600; }
+.play-cast { background: var(--gold); color: #2a1d08; border-color: var(--gold); }
+.play-cast:disabled { background: transparent; color: var(--muted); border-color: var(--line); }
+.play-slots { display: grid; gap: 6px; margin-bottom: 8px; }
+.play-rolls { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.play-rolls .play-roll { font-weight: 500; font-size: 13px; min-height: 38px; }
+.play-row .slot { width: 26px; height: 26px; }
+@media (max-width: 700px) {
+  .play-view { max-width: none; }
+  .play-hp-num .big { font-size: 34px; }
+  .play-vitals { margin-left: 0; width: 100%; justify-content: space-between; }
+  .play-vitals .stat-box { flex: 1 1 0; min-width: 0; }
+  .play-hp-buttons > button { flex: 1 1 0; }
+  .play-hp-custom { margin-left: 0; width: 100%; }
+  .play-hp-custom input { flex: 1; }
+  .play-row-actions { width: 100%; }
+  .play-row-actions > button { flex: 1 1 auto; }
+  .play-row .slot { width: 30px; height: 30px; }
+}
+/* round pips stay round: phones give every button a minimum height, which stretched them into ovals */
+.page .slot { min-width: 0; min-height: 0; flex: none; box-sizing: border-box; }
+@media (max-width: 700px) { .page .slot { width: 28px; height: 28px; } }

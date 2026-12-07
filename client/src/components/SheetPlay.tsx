@@ -78,24 +78,24 @@ export function RestBar({ id, d, canEdit, onData, toast }: { id: number; d: Char
   const totalSpend = Object.values(spend).reduce((a, b) => a + b, 0);
   return (
     <div className="rest-bar">
-      <div className="row" style={{ gap: 8 }}>
-        <button type="button" disabled={!canEdit || busy} onClick={() => setPicking(!picking)} aria-expanded={picking} title="An hour of rest: spend hit dice to heal. Brings back Pact Magic slots and short-rest features.">☕ Short rest</button>
-        <button type="button" disabled={!canEdit || busy} onClick={() => rest("long")} title="Eight hours of rest: full HP, spell slots, features and some hit dice come back.">🌙 Long rest</button>
+      <div className="rest-buttons">
+        <button type="button" className="rest-btn" disabled={!canEdit || busy} onClick={() => setPicking(!picking)} aria-expanded={picking} title="An hour of rest: spend hit dice to heal. Brings back Pact Magic slots and short-rest features."><span className="rest-icon" aria-hidden="true">☕</span><span className="rest-label">Short rest</span><span className="rest-sub" aria-hidden="true">1 hour, spend hit dice</span></button>
+        <button type="button" className="rest-btn" disabled={!canEdit || busy} onClick={() => rest("long")} title="Eight hours of rest: full HP, spell slots, features and some hit dice come back."><span className="rest-icon" aria-hidden="true">🌙</span><span className="rest-label">Long rest</span><span className="rest-sub" aria-hidden="true">8 hours, back to full</span></button>
       </div>
       {picking && (
         <div className="rest-pick">
-          <p className="muted" style={{ margin: "0 0 6px" }}>Spend hit dice to heal (each rolls the die and adds your Constitution). You can spend none.</p>
+          <p className="muted" style={{ margin: "0 0 8px" }}>Spend hit dice to heal (each rolls the die and adds your Constitution). You can spend none.</p>
           {dice.map((p) => (
-            <div key={p.die} className="row" style={{ gap: 8, alignItems: "center", marginBottom: 4 }}>
-              <b style={{ width: 40 }}>d{p.die}</b>
-              <button type="button" className="small" aria-label={`Spend one fewer d${p.die}`} disabled={!(spend[`d${p.die}`] > 0)} onClick={() => setSpend({ ...spend, [`d${p.die}`]: (spend[`d${p.die}`] ?? 0) - 1 })}>−</button>
-              <span style={{ minWidth: 24, textAlign: "center" }}>{spend[`d${p.die}`] ?? 0}</span>
-              <button type="button" className="small" aria-label={`Spend one more d${p.die}`} disabled={(spend[`d${p.die}`] ?? 0) >= p.left} onClick={() => setSpend({ ...spend, [`d${p.die}`]: (spend[`d${p.die}`] ?? 0) + 1 })}>+</button>
+            <div key={p.die} className="row die-row">
+              <b className="die-name">d{p.die}</b>
+              <button type="button" className="small step" aria-label={`Spend one fewer d${p.die}`} disabled={!(spend[`d${p.die}`] > 0)} onClick={() => setSpend({ ...spend, [`d${p.die}`]: (spend[`d${p.die}`] ?? 0) - 1 })}>−</button>
+              <span className="die-count" aria-live="polite">{spend[`d${p.die}`] ?? 0}</span>
+              <button type="button" className="small step" aria-label={`Spend one more d${p.die}`} disabled={(spend[`d${p.die}`] ?? 0) >= p.left} onClick={() => setSpend({ ...spend, [`d${p.die}`]: (spend[`d${p.die}`] ?? 0) + 1 })}>+</button>
               <span className="muted">{p.left} of {p.total} left</span>
             </div>
           ))}
           {!dice.length && <p className="muted">This character has no class levels, so no hit dice.</p>}
-          <div className="row" style={{ gap: 8 }}>
+          <div className="row rest-actions">
             <button type="button" className="primary small" disabled={busy} onClick={() => rest("short")}>{totalSpend ? `Take the rest (spend ${totalSpend})` : "Take the rest"}</button>
             <button type="button" className="small link" onClick={() => setPicking(false)}>Cancel</button>
           </div>
@@ -104,9 +104,9 @@ export function RestBar({ id, d, canEdit, onData, toast }: { id: number; d: Char
       {report && (
         <div className="notice rest-report" role="status" aria-live="polite">
           <b>{report.kind === "short" ? "☕ Short rest done" : "🌙 Long rest done"}</b>
-          <ul style={{ margin: "4px 0", paddingLeft: 18 }}>{report.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
+          <ul className="rest-lines">{report.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
           {report.warning && <p style={{ margin: "4px 0" }}>⚠ {report.warning}</p>}
-          <div className="row" style={{ gap: 8 }}>
+          <div className="row rest-actions">
             <button type="button" className="small" disabled={busy} onClick={undo}>↶ Undo this rest</button>
             <button type="button" className="small link" onClick={() => setReport(null)}>Dismiss</button>
           </div>
@@ -118,7 +118,7 @@ export function RestBar({ id, d, canEdit, onData, toast }: { id: number; d: Char
 
 // ---------------------------------------------------------------------------------------------- conditions
 
-export function ConditionsCard({ d, canEdit, play }: { d: CharacterData; canEdit: boolean; play: PlayFn }) {
+export function ConditionsCard({ d, canEdit, play, bare }: { d: CharacterData; canEdit: boolean; play: PlayFn; /** inside another card or fold-out: no card frame or heading of its own */ bare?: boolean }) {
   const [about, setAbout] = useState<string | null>(null);
   const [other, setOther] = useState("");
   const has = (c: string) => d.conditions.some((x) => x.toLowerCase() === c.toLowerCase());
@@ -131,8 +131,8 @@ export function ConditionsCard({ d, canEdit, play }: { d: CharacterData; canEdit
   const setExhaustion = (n: number) => { const exhaustion = Math.max(0, Math.min(6, n)); play({ exhaustion }, { exhaustion }); };
   const rule = about ? conditionRule(about, d.rulesVersion) : null;
   return (
-    <div className="card conditions-card">
-      <h3>Conditions</h3>
+    <div className={bare ? "conditions-card" : "card conditions-card"}>
+      {!bare && <h3>Conditions</h3>}
       <div className="cond-grid" role="group" aria-label="Conditions">
         {standard.map((c) => (
           <span key={c} className={`cond-chip${has(c) ? " on" : ""}`}>
@@ -142,28 +142,28 @@ export function ConditionsCard({ d, canEdit, play }: { d: CharacterData; canEdit
         ))}
         {custom.map((c) => (
           <span key={c} className="cond-chip on">
-            <button type="button" className="cond-toggle" aria-pressed disabled={!canEdit} onClick={() => toggle(c)} title="Tap to remove">{c} ✕</button>
+            <button type="button" className="cond-toggle" aria-pressed disabled={!canEdit} onClick={() => toggle(c)} title="Tap to remove">{c} <span aria-hidden="true">✕</span></button>
           </span>
         ))}
       </div>
-      <div className="row cond-exhaustion" style={{ gap: 8, alignItems: "center", marginTop: 8 }}>
+      <div className="row cond-exhaustion">
         <b>Exhaustion</b>
-        <button type="button" className="small" aria-label="Lower exhaustion" disabled={!canEdit || d.exhaustion <= 0} onClick={() => setExhaustion(d.exhaustion - 1)}>−</button>
+        <button type="button" className="small step" aria-label="Lower exhaustion" disabled={!canEdit || d.exhaustion <= 0} onClick={() => setExhaustion(d.exhaustion - 1)}>−</button>
         <span className={`exh-level${d.exhaustion ? " on" : ""}`} aria-live="polite">{d.exhaustion} / 6</span>
-        <button type="button" className="small" aria-label="Raise exhaustion" disabled={!canEdit || d.exhaustion >= 6} onClick={() => setExhaustion(d.exhaustion + 1)}>+</button>
+        <button type="button" className="small step" aria-label="Raise exhaustion" disabled={!canEdit || d.exhaustion >= 6} onClick={() => setExhaustion(d.exhaustion + 1)}>+</button>
         <button type="button" className="cond-info" aria-label="What does exhaustion do?" aria-expanded={about === "Exhaustion"} onClick={() => setAbout(about === "Exhaustion" ? null : "Exhaustion")}>ⓘ</button>
         {d.exhaustion >= 6 && <span className="pill bad">dead</span>}
       </div>
       {canEdit && (
-        <form className="row" style={{ gap: 6, marginTop: 8 }} onSubmit={(e) => { e.preventDefault(); const c = other.trim().slice(0, 30); if (c && !has(c)) toggle(c); setOther(""); }}>
-          <input aria-label="Another condition or effect" placeholder="Something else (e.g. Hexed, Blessed)" value={other} maxLength={30} onChange={(e) => setOther(e.target.value)} />
-          <button className="small" disabled={!other.trim()}>Add</button>
+        <form className="cond-add" onSubmit={(e) => { e.preventDefault(); const c = other.trim().slice(0, 30); if (c && !has(c)) toggle(c); setOther(""); }}>
+          <input aria-label="Another condition or effect" placeholder="Something else (Hexed, Blessed...)" value={other} maxLength={30} onChange={(e) => setOther(e.target.value)} />
+          <button className="small add-btn" disabled={!other.trim()}>Add</button>
         </form>
       )}
       {about && (
         <div className="cond-rule" role="region" aria-label={`${about} rules`}>
           <b>{about}</b>
-          {rule ? <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>{rule.text.map((t, i) => <li key={i}>{t}</li>)}</ul> : <p className="muted">No rules text for this one.</p>}
+          {rule ? <ul className="rest-lines">{rule.text.map((t, i) => <li key={i}>{t}</li>)}</ul> : <p className="muted">No rules text for this one.</p>}
           {about === "Exhaustion" && d.rulesVersion === "2024" && d.exhaustion > 0 && <p className="muted" style={{ margin: "6px 0 0" }}>Right now: d20 Tests are −{2 * d.exhaustion}, Speed is −{5 * d.exhaustion} ft.</p>}
           <p className="muted" style={{ fontSize: 11, margin: "6px 0 0" }}>From the free SRD (CC-BY-4.0), {d.rulesVersion === "2024" ? "SRD 5.2" : "SRD 5.1"}.</p>
         </div>
@@ -191,41 +191,48 @@ export function ResourcesCard({ d, live, canEdit, upd, play }: { d: CharacterDat
   const edit = (id: string, patch: Partial<Resource>) => upd({ resources: d.resources.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
   return (
     <div className="card resources-card">
-      <div className="row" style={{ alignItems: "baseline" }}>
+      <div className="row res-head">
         <h3 className="grow" style={{ margin: 0 }}>Limited-use features</h3>
         {canEdit && <button type="button" className="small" onClick={() => setEditing(!editing)} aria-expanded={editing}>{editing ? "Done" : "Edit list"}</button>}
       </div>
-      {d.resources.length === 0 && !editing && <p className="muted" style={{ margin: "6px 0 0" }}>Rage, Ki, Channel Divinity, Bardic Inspiration... Add anything you can use only so many times, and tap the circles as you use it. A rest puts the right ones back.</p>}
+      {d.resources.length === 0 && !editing && <p className="muted res-empty">Nothing here yet. Rage, Ki, Channel Divinity, Bardic Inspiration... Tap "Edit list" to add anything you can use only so many times, then tap the circles as you use it. A rest puts the right ones back.</p>}
       {d.resources.map((r) => (
         <div key={r.id} className="resource-row">
           {editing ? (
-            <div className="row" style={{ gap: 6, alignItems: "flex-end" }}>
+            <div className="row res-edit">
               <label className="grow">Name<input value={r.name} maxLength={60} placeholder="Rage, Ki points..." onChange={(e) => edit(r.id, { name: e.target.value })} /></label>
-              <label>Uses<input type="number" min={1} max={99} value={r.max} style={{ width: 64 }} onChange={(e) => { const max = Math.max(1, Math.min(99, Number(e.target.value) || 1)); edit(r.id, { max, used: Math.min(r.used, max) }); }} /></label>
+              <label className="res-uses">Uses<input type="number" min={1} max={99} value={r.max} onChange={(e) => { const max = Math.max(1, Math.min(99, Number(e.target.value) || 1)); edit(r.id, { max, used: Math.min(r.used, max) }); }} /></label>
               <label>Comes back after
                 <select value={r.reset} onChange={(e) => edit(r.id, { reset: e.target.value as Resource["reset"] })}>
                   {(Object.keys(RESET_LABEL) as (keyof typeof RESET_LABEL)[]).map((k) => <option key={k} value={k}>{RESET_LABEL[k]}</option>)}
                 </select>
               </label>
+              <label>Shown in Play under
+                <select value={r.use ?? ""} onChange={(e) => edit(r.id, { use: e.target.value as Resource["use"] })}>
+                  <option value="">Features</option>
+                  <option value="bonus">Bonus actions</option>
+                  <option value="reaction">Reactions</option>
+                </select>
+              </label>
               <button type="button" className="small danger" aria-label={`Remove ${r.name || "feature"}`} onClick={() => upd({ resources: d.resources.filter((x) => x.id !== r.id) })}>✕</button>
             </div>
           ) : (
-            <div className="row" style={{ gap: 8, alignItems: "center" }}>
+            <div className="row res-line">
               <b className="resource-name">{r.name || "Unnamed feature"}</b>
               {liveIds.has(r.id)
                 ? (r.max <= 12
                   ? <Pips n={r.max} filled={r.used} color="#e3b866" label={`${r.name} uses`} onSet={(v) => setUsed(r, v)} />
-                  : <span className="row" style={{ gap: 6 }}><button type="button" className="small" disabled={!canEdit || r.used <= 0} onClick={() => setUsed(r, r.used - 1)} aria-label={`${r.name}: one fewer used`}>−</button><span>{r.used} / {r.max} used</span><button type="button" className="small" disabled={!canEdit || r.used >= r.max} onClick={() => setUsed(r, r.used + 1)} aria-label={`${r.name}: one more used`}>+</button></span>)
+                  : <span className="row res-count"><button type="button" className="small step" disabled={!canEdit || r.used <= 0} onClick={() => setUsed(r, r.used - 1)} aria-label={`${r.name}: one fewer used`}>−</button><span>{r.used} / {r.max} used</span><button type="button" className="small step" disabled={!canEdit || r.used >= r.max} onClick={() => setUsed(r, r.used + 1)} aria-label={`${r.name}: one more used`}>+</button></span>)
                 : <span className="muted">Waiting for the DM to approve before it can be used.</span>}
-              <span className="muted resource-reset">{r.reset === "manual" ? "" : `back on ${r.reset === "short" ? "a short or long" : "a long"} rest`}</span>
+              {r.reset !== "manual" && <span className="muted resource-reset">{`Back on ${r.reset === "short" ? "a short or long" : "a long"} rest`}</span>}
               {r.reset === "manual" && liveIds.has(r.id) && r.used > 0 && <button type="button" className="small" onClick={() => setUsed(r, 0)}>↺ Reset</button>}
             </div>
           )}
-          {r.note && !editing && <div className="muted" style={{ fontSize: 12 }}>{r.note}</div>}
+          {r.note && !editing && <div className="muted resource-note">{r.note}</div>}
         </div>
       ))}
-      {editing && <button type="button" className="small" style={{ marginTop: 6 }} onClick={() => upd({ resources: [...d.resources, { id: newId(), name: "", max: 1, used: 0, reset: "long", note: "" }] })}>+ Add a feature</button>}
-      {editing && <p className="muted" style={{ fontSize: 12, margin: "6px 0 0" }}>Changes to this list are saved with the Save button below (players' changes go to the DM). Tapping circles saves straight away.</p>}
+      {editing && <button type="button" className="small add-feature" onClick={() => upd({ resources: [...d.resources, { id: newId(), name: "", max: 1, used: 0, reset: "long", note: "" }] })}>+ Add a feature</button>}
+      {editing && <p className="muted resource-note">Changes to this list are saved with the Save button below (players' changes go to the DM). Tapping circles saves straight away.</p>}
     </div>
   );
 }

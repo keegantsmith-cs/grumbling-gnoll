@@ -15,6 +15,7 @@ import { FullBody, Portrait } from "../components/Portrait";
 import { Markdown } from "../components/Markdown";
 import { LookupCampaign, RuleInfo, SrdInfo, SrdInput, spellSummary, type SrdEntry } from "../components/SrdLookup";
 import { ConditionsCard, PdfButton, Pips, ResourcesCard, RestBar, mergePlay } from "../components/SheetPlay";
+import { PlayView } from "../components/PlayView";
 
 type Roll = (expr: string, label: string) => void;
 
@@ -48,6 +49,12 @@ export function CharacterPage({ id, roll, onDone, changed, nav }: { id: number; 
   });
   const [note, setNote] = useState("");
   const [msg, setMsg] = useState("");
+  // Edit = the whole sheet. Play = just what you need on your turn. Phones start in Play; the choice is remembered per device.
+  const [view, setViewState] = useState<"edit" | "play">(() => {
+    try { const v = localStorage.getItem("gnoll-sheet-view"); if (v === "edit" || v === "play") return v; } catch { /* private mode */ }
+    return typeof window !== "undefined" && window.innerWidth < 700 ? "play" : "edit";
+  });
+  const setView = (v: "edit" | "play") => { setViewState(v); try { localStorage.setItem("gnoll-sheet-view", v); } catch { /* private mode */ } };
   const campaignInfo = useLoad<any>(c?.isDM && c.campaignId ? `/campaigns/${c.campaignId}` : null, [c?.isDM, c?.campaignId]);
   const allUsers = useLoad<any[]>(c?.isDM && c.campaignId ? "/users" : null, [c?.isDM, c?.campaignId]);
 
@@ -130,6 +137,15 @@ export function CharacterPage({ id, roll, onDone, changed, nav }: { id: number; 
       {!c.pending && c.lastReview?.status === "rejected" && <div className="error">The DM sent back your last changes{c.lastReview.dmComment ? `: "${c.lastReview.dmComment}"` : "."}</div>}
       {c.lastReview?.status === "approved" && c.lastReview.dmComment && !c.pending && <div className="notice">DM's note on your last approval: "{c.lastReview.dmComment}"</div>}
       {msg && <div className="notice">{msg}</div>}
+      <div className="view-switch" role="tablist" aria-label="Sheet view">
+        <button type="button" role="tab" aria-selected={view === "play"} onClick={() => setView("play")}>⚔ Play</button>
+        <button type="button" role="tab" aria-selected={view === "edit"} onClick={() => setView("edit")}>✎ Edit</button>
+      </div>
+      {view === "play" && (
+        <PlayView id={id} d={d} dv={dv} live={normalizeCharacter(c.data).resources} canEdit={canEdit} play={play} roll={r} dirty={dirty} toast={toast}
+          onData={(server) => setD((cur) => (cur ? mergePlay(cur, normalizeCharacter(server)) : cur))} />
+      )}
+      {view === "edit" && <>
       {c.isDM && c.campaignId && <DmSecretNotes id={id} initial={c.dmNoteItems ?? []} name={d.name} />}
       {(c.ownerId === status.user?.id || c.isDM) && c.campaignId && <Suggestions id={id} name={d.name} isDM={c.isDM} isOwner={c.ownerId === status.user?.id} />}
       {c.campaignId && c.status === "approved" && (c.ownerId === status.user?.id || c.isDM) && <TreasureCard id={id} name={d.name} changed={changed} />}
@@ -151,6 +167,9 @@ export function CharacterPage({ id, roll, onDone, changed, nav }: { id: number; 
         </div>
       )}
 
+      </>}
+
+      <div style={view === "edit" ? undefined : { display: "none" }}>
       <fieldset disabled={!canEdit} style={{ border: 0, padding: 0, margin: 0 }}>
         <div className="card">
           <div className="row top">
@@ -270,10 +289,11 @@ export function CharacterPage({ id, roll, onDone, changed, nav }: { id: number; 
           </div>
         )}
       </fieldset>
+      </div>
 
-      {(c.ownerId === status.user?.id || c.isDM) && c.campaignId && <ChangeHistory id={id} />}
+      {view === "edit" && (c.ownerId === status.user?.id || c.isDM) && c.campaignId && <ChangeHistory id={id} />}
 
-      <div className="card">
+      {view === "edit" && <div className="card">
         <h3>More</h3>
         <div className="row">
           <button onClick={() => downloadFile(`${d.name.replace(/\W+/g, "_")}.json`, JSON.stringify({ app: "grumbling-gnoll", data: c.data }, null, 2))}>Download data file (for importing)</button>
@@ -306,7 +326,7 @@ export function CharacterPage({ id, roll, onDone, changed, nav }: { id: number; 
             if (onDone) onDone(); else go("");
           }}>Delete character</button>
         </div>
-      </div>
+      </div>}
     </div>
     </LookupCampaign.Provider>
   );
