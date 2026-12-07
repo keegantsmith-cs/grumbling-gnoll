@@ -25,6 +25,12 @@ export function srdSpell(name: string) {
   return srd().spells.find((s) => s.name.toLowerCase() === n) ?? null;
 }
 
+/** An SRD weapon, armor or gear item by exact name (ignoring case). */
+export function srdEquipment(name: string) {
+  const n = name.toLowerCase().trim();
+  return srd().equipment.find((e) => e.name.toLowerCase() === n) ?? null;
+}
+
 // ---------- classes, subclasses, species, backgrounds and feats (srd/srd-rules.json) ----------
 export type RuleKind = "class" | "subclass" | "species" | "background" | "feat";
 type RuleEntry = { rules: "2014" | "2024"; kind: RuleKind; name: string; parent?: string; summary?: string; text: string };

@@ -615,7 +615,9 @@ characterRoutes.get("/characters/:id/pdf", async (req, res) => {
   const { c, isOwner, isDM } = loadCharacter(num(req.params.id), req.user!.id);
   if (!isOwner && !isDM && c.status !== "approved") throw new HttpError(404, "Character not found");
   const data = normalizeCharacter(parseJSON(c.data, {}), rulesOf(c.campaign_id));
-  const bytes = await characterSheetPdf(data, { player: c.owner_name, campaign: c.campaign_name, status: c.status });
+  const on = (k: string) => req.query[k] === "1" || req.query[k] === "true";
+  const bytes = await characterSheetPdf(data, { player: c.owner_name, campaign: c.campaign_name, status: c.status },
+    { printer: on("printer"), spellCards: on("cards"), quickRef: on("ref"), large: on("large"), fillable: on("fillable") });
   const file = `${data.name.replace(/[^\w -]+/g, "").trim().replace(/\s+/g, "_") || "character"}_Grumbling_Gnoll.pdf`;
   res.setHeader("Content-Type", "application/pdf");
   res.setHeader("Content-Disposition", `attachment; filename="${file}"`);

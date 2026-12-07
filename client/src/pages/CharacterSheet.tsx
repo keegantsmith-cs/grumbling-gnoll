@@ -14,6 +14,7 @@ import { StatusPill } from "./Home";
 import { FullBody, Portrait } from "../components/Portrait";
 import { Markdown } from "../components/Markdown";
 import { LookupCampaign, RuleInfo, SrdInfo, SrdInput, spellSummary, type SrdEntry } from "../components/SrdLookup";
+import { ConditionsCard, PdfButton, Pips, ResourcesCard, RestBar, mergePlay } from "../components/SheetPlay";
 
 type Roll = (expr: string, label: string) => void;
 
@@ -107,7 +108,7 @@ export function CharacterPage({ id, roll, onDone, changed, nav }: { id: number; 
           onChange={(portraitUrl) => play({ portraitUrl }, { portraitUrl })} />
         <h1 className="grow" style={{ margin: 0 }}>{d.name}</h1>
         <StatusPill c={c} />
-        <a className="btn" href={`/api/characters/${id}/pdf`} title="Download a printable PDF of this character sheet">📄 Download PDF</a>
+        <PdfButton id={id} />
         {onDone && <button onClick={onDone}>← Back</button>}
       </div>
       {nav && nav.total > 1 && (
@@ -211,8 +212,11 @@ export function CharacterPage({ id, roll, onDone, changed, nav }: { id: number; 
                 <span className="pip-group">Failures <Pips label="Death save failures" n={3} filled={d.deathSaves.failures} color="#b5432c" onSet={(v) => play({ deathSaves: { ...d.deathSaves, failures: v } }, { deathSaves: { ...d.deathSaves, failures: v } })} /></span>
                 <label className="inline right"><input type="checkbox" checked={d.inspiration} onChange={(e) => play({ inspiration: e.target.checked }, { inspiration: e.target.checked })} /> Inspiration</label>
               </div>
-              <p className="muted" style={{ fontSize: 12, margin: 0 }}>Current HP, temp HP, death saves, inspiration and spell slots save right away without DM approval.</p>
+              <RestBar id={id} d={d} canEdit={canEdit} toast={toast} onData={(server) => setD((cur) => (cur ? mergePlay(cur, normalizeCharacter(server)) : cur))} />
+              <p className="muted" style={{ fontSize: 12, margin: "8px 0 0" }}>Current HP, temp HP, death saves, inspiration, spell slots, conditions and feature uses save right away without DM approval.</p>
             </div>
+            <ConditionsCard d={d} canEdit={canEdit} play={play} />
+            <ResourcesCard d={d} live={normalizeCharacter(c.data).resources} canEdit={canEdit} upd={upd} play={play} />
             <div className="card">
               <h3>Saving throws</h3>
               {ABILITIES.map((a) => (
@@ -319,18 +323,6 @@ const rollable = (label: string, onRoll: () => void) => ({
 
 function StatBox({ k, v, onClick }: { k: string; v: React.ReactNode; onClick?: () => void }) {
   return <div className="stat-box" style={onClick ? { cursor: "pointer" } : undefined} {...(onClick ? rollable(k, onClick) : {})}><div className="v">{v}</div><div className="k">{k}</div></div>;
-}
-
-function Pips({ n, filled, color, onSet, label }: { n: number; filled: number; color: string; onSet: (v: number) => void; label: string }) {
-  return (
-    <span className="slots" role="group" aria-label={`${label}: ${filled} of ${n}`}>
-      {Array.from({ length: n }, (_, i) => (
-        <button type="button" key={i} className="slot" style={{ borderColor: color, background: i < filled ? color : undefined }}
-          aria-label={`${label} ${i + 1}`} aria-pressed={i < filled} title={`${i < filled ? "Used" : "Not used"} (click to change)`}
-          onClick={() => onSet(i < filled ? i : i + 1)} />
-      ))}
-    </span>
-  );
 }
 
 const OTHER = "__other__";
@@ -473,7 +465,6 @@ function SpellsEditor({ d, dv, upd, play }: { d: CharacterData; dv: ReturnType<t
           <Pips label="Pact slots used" n={dv.pact.count} filled={d.pactSlotsUsed} color="#a77ad6" onSet={(v) => play({ pactSlotsUsed: v }, { pactSlotsUsed: v })} />
         </div>
       )}
-      {hasSlots && <button type="button" className="small" style={{ margin: "4px 0 8px" }} onClick={() => play({ spellSlotsUsed: [0, 0, 0, 0, 0, 0, 0, 0, 0], pactSlotsUsed: 0 }, { spellSlotsUsed: [0, 0, 0, 0, 0, 0, 0, 0, 0], pactSlotsUsed: 0 })}>Long rest (reset slots)</button>}
       {d.spells.map((s, i) => (
         <div key={i} className="row spell-row" style={{ marginBottom: 4 }}>
           <input type="checkbox" title="Prepared" aria-label={`${s.name || "Spell"} prepared`} checked={s.prepared} onChange={(e) => setSpell(i, { prepared: e.target.checked })} />
