@@ -437,8 +437,10 @@ export async function characterSheetPdf(sheet: CharacterData, info: { player: st
   // Spellcasting at a glance
   const hasSpells = d.spells.length > 0 || dv.spellSlots.some((n) => n > 0) || dv.pact.count > 0;
   if (hasSpells) {
-    place({ h: 66, draw: (x, y, w) => {
-      box(x, y, w, 66);
+    const slotRows = dv.spellSlots.filter((n) => n > 0).length + (dv.pact.count ? 1 : 0);
+    const blockH = Math.max(66, 22 + slotRows * 12.5 + 6);
+    place({ h: blockH, draw: (x, y, w) => {
+      box(x, y, w, blockH);
       text("SPELLCASTING", x + 8, y + 11, 6.3, sansB, MUTED);
       const stats: [string, string][] = [["Ability", dv.spellAbility ? ABILITY_NAMES[dv.spellAbility].slice(0, 3).toUpperCase() : "-"], ["Save DC", String(dv.spellSaveDC ?? "-")], ["Attack", dv.spellAttack != null ? fmtMod(dv.spellAttack) : "-"]];
       stats.forEach(([k, v], i) => { const sx = x + 8 + i * 52; center(v, sx + 20, y + 33, f(17), serifB); center(k.toUpperCase(), sx + 20, y + 44, 6, sansB, MUTED); });
@@ -447,9 +449,8 @@ export async function characterSheetPdf(sheet: CharacterData, info: { player: st
       let cx = sx, cy = y + 11;
       const levels = dv.spellSlots.map((n, i) => ({ n, i })).filter((s) => s.n > 0);
       const entries = [...levels.map((s) => ({ label: ordinal(s.i + 1), n: s.n, used: d.spellSlotsUsed[s.i] ?? 0, key: `slot${s.i + 1}` })), ...(dv.pact.count ? [{ label: `Pact L${dv.pact.level}`, n: dv.pact.count, used: d.pactSlotsUsed, key: "pact" }] : [])];
-      const colW = sw / 2;
       entries.forEach((e, i) => {
-        cx = sx + (i % 2) * colW; cy = y + 12 + Math.floor(i / 2) * 11.4;
+        cx = sx; cy = y + 12 + i * 12.5;
         text(e.label, cx, cy + 7, f(7.2), sansB, MUTED);
         for (let k = 0; k < Math.min(e.n, 6); k++) tick(e.key, cx + 34 + k * 11, cy, 8.5, form ? k < e.used : false);
       });
