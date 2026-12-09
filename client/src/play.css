@@ -56,3 +56,5 @@
 /* round pips stay round: phones give every button a minimum height, which stretched them into ovals */
 .page .slot { min-width: 0; min-height: 0; flex: none; box-sizing: border-box; }
 @media (max-width: 700px) { .page .slot { width: 28px; height: 28px; } }
+
+.play-death { flex-wrap: wrap; font-size: 13px; border-top: 1px solid var(--line); padding-top: 6px; }

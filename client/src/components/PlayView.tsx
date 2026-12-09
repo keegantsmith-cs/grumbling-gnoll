@@ -161,6 +161,14 @@ export function PlayView({ id, d, dv, live, canEdit, play, roll, onData, toast, 
           </div>
         </div>
         <div className="hp-bar" role="img" aria-label={`${d.hp.current} of ${maxHp} hit points`}><div className="hp-fill" style={{ width: `${hpPct}%` }} /></div>
+        {down && (
+          <div className="row play-death" style={{ gap: 10, alignItems: "center", marginTop: 6 }} role="group" aria-label="Death saves">
+            <b>☠ Death saves</b>
+            <span className="pip-group">Successes <Pips label="Death save successes" n={3} filled={d.deathSaves.successes} color="#6aa05a" onSet={(v) => play({ deathSaves: { ...d.deathSaves, successes: v } }, { deathSaves: { ...d.deathSaves, successes: v } })} /></span>
+            <span className="pip-group">Failures <Pips label="Death save failures" n={3} filled={d.deathSaves.failures} color="#b5432c" onSet={(v) => play({ deathSaves: { ...d.deathSaves, failures: v } }, { deathSaves: { ...d.deathSaves, failures: v } })} /></span>
+            <button type="button" className="small" onClick={() => roll("1d20", `${name}: death saving throw`)}>🎲 Roll</button>
+          </div>
+        )}
       </div>
       <div className="card play-vitals-card">
         <div className="play-vitals">
@@ -177,14 +185,6 @@ export function PlayView({ id, d, dv, live, canEdit, play, roll, onData, toast, 
           <label className="inline">Temp HP <input type="number" min={0} value={d.hp.temp} style={{ width: 70 }} disabled={!canEdit} onChange={(e) => { const temp = Math.max(0, Number(e.target.value) || 0); play({ hp: { temp } }, { hp: { ...d.hp, temp } }); }} /></label>
           <label className="inline"><input type="checkbox" checked={d.inspiration} disabled={!canEdit} onChange={(e) => play({ inspiration: e.target.checked }, { inspiration: e.target.checked })} /> {d.rulesVersion === "2024" ? "Heroic Inspiration" : "Inspiration"}</label>
         </div>
-        {down && (
-          <div className="row" style={{ gap: 10, alignItems: "center", marginTop: 8 }} role="group" aria-label="Death saves">
-            <b>☠ Death saves</b>
-            <span className="pip-group">Successes <Pips label="Death save successes" n={3} filled={d.deathSaves.successes} color="#6aa05a" onSet={(v) => play({ deathSaves: { ...d.deathSaves, successes: v } }, { deathSaves: { ...d.deathSaves, successes: v } })} /></span>
-            <span className="pip-group">Failures <Pips label="Death save failures" n={3} filled={d.deathSaves.failures} color="#b5432c" onSet={(v) => play({ deathSaves: { ...d.deathSaves, failures: v } }, { deathSaves: { ...d.deathSaves, failures: v } })} /></span>
-            <button type="button" className="small" onClick={() => roll("1d20", `${name}: death saving throw`)}>🎲 Roll</button>
-          </div>
-        )}
         {(d.conditions.length > 0 || d.exhaustion > 0) && (
           <div className="row" style={{ gap: 6, marginTop: 8 }} aria-label="Active conditions">
             {d.conditions.map((c) => <span key={c} className="pill bad">{c}</span>)}
