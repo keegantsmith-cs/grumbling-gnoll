@@ -749,31 +749,41 @@ export async function characterSheetPdf(sheet: CharacterData, info: { player: st
   // QUICK REFERENCE
   // =====================================================================================================
   if (opts.quickRef) {
-    t = newPage("Quick reference");
     const cols = [{ x: M, w: (W - 2 * M - 16) / 2 }, { x: M + (W - 2 * M - 16) / 2 + 16, w: (W - 2 * M - 16) / 2 }];
-    let col = 0, qy = t;
-    const next = () => { if (col === 0) { col = 1; qy = t; } else { t = newPage("Quick reference (continued)"); col = 0; qy = t; } };
-    const section = (title: string, entries: { name: string; text: string }[]) => {
-      const c = () => cols[col];
-      if (qy + 40 > BOTTOM) next();
-      heading(title, c().x, qy + 10, c().w); qy += 22;
-      for (const e of entries) {
-        const lines = wrap(e.text, serif, f(7.8), c().w - 4, clean);
-        const h = 10 + lines.length * f(9);
-        if (qy + h > BOTTOM) { next(); heading(`${title} (continued)`, c().x, qy + 10, c().w); qy += 22; }
-        text(e.name, c().x, qy + 8, f(8.2), serifB);
-        lines.forEach((l, i) => text(l, c().x + 2, qy + 8 + f(9) * (i + 1), f(7.8)));
-        qy += h + 3.5;
-      }
-      qy += 6;
-    };
-    section("Actions in combat", COMBAT_ACTIONS);
-    section("Good to remember", COMBAT_RULES);
-    if (is2024) section("Weapon mastery", WEAPON_MASTERY);
     const rules = is2024 ? CONDITIONS_2024 : CONDITIONS_2014;
-    section("Conditions", rules.map((c) => ({ name: c.name, text: c.text.join(" ") })));
     const ex = exhaustionRule(d.rulesVersion);
-    section(ex.title, [{ name: "", text: ex.lines.join(" ") }]);
+    const blocks: [string, { name: string; text: string }[]][] = [
+      ["Actions in combat", COMBAT_ACTIONS], ["Good to remember", COMBAT_RULES],
+      ...(is2024 ? [["Weapon mastery", WEAPON_MASTERY] as [string, { name: string; text: string }[]]] : []),
+      ["Conditions", rules.map((c) => ({ name: c.name, text: c.text.join(" ") }))],
+      [ex.title, [{ name: "", text: ex.lines.join(" ") }]],
+    ];
+    // Lay the page out once without drawing to see if it fits on one page; shrink the text a little if not.
+    const layout = (scale: number, draw: boolean) => {
+      let pages = 1, col = 0, qy = TOP0;
+      const next = () => { if (col === 0) { col = 1; qy = TOP0; } else { pages++; if (draw) t = newPage("Quick reference (continued)"); col = 0; qy = TOP0; } };
+      const fs = f(7.8) * scale, lh = f(9) * scale, nm = f(8.2) * scale;
+      for (const [title, entries] of blocks) {
+        const c = () => cols[col];
+        if (qy + 90 > BOTTOM) next();
+        if (draw) heading(title, c().x, qy + 10, c().w);
+        qy += 22;
+        for (const e of entries) {
+          const lines = wrap(e.text, serif, fs, c().w - 4, clean);
+          const h = 10 * scale + lines.length * lh;
+          if (qy + h > BOTTOM) { next(); if (draw) heading(`${title} (continued)`, c().x, qy + 10, c().w); qy += 22; }
+          if (draw) { text(e.name, c().x, qy + 8 * scale, nm, serifB); lines.forEach((l, i) => text(l, c().x + 2, qy + 8 * scale + lh * (i + 1), fs)); }
+          qy += h + 3.5 * scale;
+        }
+        qy += 6 * scale;
+      }
+      return pages;
+    };
+    t = newPage("Quick reference");
+    const TOP0 = t;
+    let scale = 1;
+    for (const sc of [1, 0.95, 0.9, 0.86]) { scale = sc; if (layout(sc, false) === 1) break; }
+    layout(scale, true);
     text(SRD_ATTRIBUTION, M, BOTTOM + 6, 6.5, serifI, MUTED);
   }
 
