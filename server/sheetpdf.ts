@@ -721,14 +721,15 @@ export async function characterSheetPdf(sheet: CharacterData, info: { player: st
     heading(title, M, yTop + 10, rpW);
     const lines = wrap(plain(body), serif, f(9.5), rpW, clean);
     const lh2 = f(12);
-    const n = Math.floor((h - 18) / lh2);
+    const n = Math.floor((h - 24) / lh2);
     if (form && body.length <= MAX_FIELD_TEXT) { field(key, M, yTop + 16, rpW, h - 18, plain(body), 9.5, { multiline: true }); return []; }
     else {
-      lines.slice(0, n).forEach((l, i) => text(l, M, yTop + 26 + i * lh2, f(9.5)));
-      for (let i = 0; !lines.length && i < n; i++) hline(M, M + rpW, yTop + 28 + i * lh2, th.soft, 0.5);
-      if (!lines.length && prompts) prompts.forEach((p, i) => text(p, M, yTop + 26 + i * (h - 24) / prompts.length, f(8), sansB, MUTED));
+      const empty = !plain(body).trim();
+      if (!empty) lines.slice(0, n).forEach((l, i) => text(l, M, yTop + 26 + i * lh2, f(9.5)));
+      for (let i = 0; empty && i < n; i++) hline(M, M + rpW, yTop + 28 + i * lh2, th.line, 0.35);
+      if (empty && prompts) prompts.forEach((p, i) => text(p, M, yTop + 26 + i * (h - 24) / prompts.length, f(8), sansB, MUTED));
     }
-    return lines.slice(n);
+    return plain(body).trim() ? lines.slice(n) : [];
   };
   const pH = 170;
   const pOver = labelled("Personality, ideals, bonds & flaws", d.personality, pH, "personality", t, ["Personality traits", "Ideals", "Bonds", "Flaws"]);
