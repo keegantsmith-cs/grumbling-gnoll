@@ -58,3 +58,8 @@
 @media (max-width: 700px) { .page .slot { width: 28px; height: 28px; } }
 
 .play-death { flex-wrap: wrap; font-size: 13px; border-top: 1px solid var(--line); padding-top: 6px; }
+/* the pinned strip sticks just above the page edge (inside the page's padding) so nothing shows through above it */
+.play-hp { top: -20px; padding-top: 28px; }
+@media (max-width: 700px) { .play-hp { top: -16px; padding-top: 24px; } }
+.play-vitals-card .play-hp-custom { max-width: 420px; }
+.play-vitals-card .play-hp-custom input { flex: 1; width: auto; min-width: 0; }
