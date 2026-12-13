@@ -10,7 +10,7 @@ import { freeSpots } from "../shared/placement.ts";
 import { discordChat, discordCombatEnd, discordTurn } from "./discord.ts";
 import { publicHealth, registerCombat, turnChanged, loadSheet } from "./combat.ts";
 import { recordStat, ensureEncounter, endEncounter } from "./stats.ts";
-import { pullTokenToSheet } from "./sheetsync.ts";
+import { pullTokenToSheet, syncTokenFromSheet } from "./sheetsync.ts";
 import { ambienceState } from "./ambience.ts";
 import { bardMoment } from "./bard.ts";
 import { breakState, suspenseState } from "./scene.ts";
@@ -480,6 +480,7 @@ export function initRealtime(server: HttpServer) {
         p.hp != null && p.hp !== "" ? Number(p.hp) : null,
         p.maxHp != null && p.maxHp !== "" ? Number(p.maxHp) : null,
       );
+      if (characterId) syncTokenFromSheet(characterId); // a new token shows the sheet's conditions from the start
       broadcastMap(d.campaignId);
     });
 

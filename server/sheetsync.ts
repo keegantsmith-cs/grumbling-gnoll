@@ -46,3 +46,11 @@ export function pullTokenToSheet(tokenId: number): number | null {
   pushSheetToTokens(t.character_id, conditions, exhaustion);
   return row.campaign_id ?? null;
 }
+
+/** A hero's token was just put on the map: it starts out showing whatever the sheet already says. */
+export function syncTokenFromSheet(characterId: number): void {
+  const row = one("SELECT c.data, ca.rules_version FROM characters c LEFT JOIN campaigns ca ON ca.id = c.campaign_id WHERE c.id = ?", characterId);
+  if (!row) return;
+  const data = normalizeCharacter(parseJSON(row.data, {}), row.rules_version ?? "2014");
+  pushSheetToTokens(characterId, data.conditions, data.exhaustion);
+}

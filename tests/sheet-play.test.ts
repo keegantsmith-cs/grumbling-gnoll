@@ -134,6 +134,10 @@ test("conditions on the sheet show on the token, and conditions set at the table
   await pause(200);
   d = (await sheet()).data;
   assert.equal(d.exhaustion, 0);
+  // a token put on the map later starts out with the sheet's conditions
+  s.emit("token:add", { name: "Brak (late)", x: 400, y: 400, characterId: charId });
+  await pause(400);
+  assert.equal([...events].reverse().find((e) => e.name === "map")?.data.tokens.find((t: any) => t.name === "Brak (late)")?.conditions, "Poisoned, Prone, Stunned");
   s.close();
 });
 
