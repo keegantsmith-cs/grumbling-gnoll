@@ -72,15 +72,21 @@ export function CharacterPage({ id, roll, onDone, changed, nav }: { id: number; 
   }, [changed?.at]);
 
   // The table changed this hero (damage, healing, a condition, a feature use): show it here straight away.
-  // Skipped for a moment after your own tap, so a quick second tap isn't undone by the echo of the first.
-  const ownTap = useRef(0);
-  useEffect(() => {
-    if (changed?.what !== "characters" || Date.now() - ownTap.current < 2000) return;
+  // While one of your own taps is still being saved the update waits, so a quick second tap isn't undone by the echo of the first.
+  const tapSeq = useRef(0), saving = useRef(0), missed = useRef(false);
+  const refreshPlay = () => {
+    const seq = tapSeq.current;
     api.get<any>(`/characters/${id}`).then((fresh) => {
+      if (seq !== tapSeq.current || saving.current > 0) { missed.current = true; return; } // you tapped meanwhile: try again when your save is done
       lastServer.current = fresh.data;
       setD((cur) => (cur ? mergePlay(cur, normalizeCharacter(fresh.data)) : cur));
       if (!dirty) reload(); // never while you have unsaved edits: reloading would throw them away
     }).catch(() => {});
+  };
+  useEffect(() => {
+    if (changed?.what !== "characters") return;
+    if (saving.current > 0) { missed.current = true; return; }
+    refreshPlay();
   }, [changed?.at]);
   useEffect(() => {
     if (c) {
@@ -100,9 +106,12 @@ export function CharacterPage({ id, roll, onDone, changed, nav }: { id: number; 
   const upd = (patch: Partial<CharacterData>) => { setD({ ...d, ...patch }); setDirty(true); };
   // In-play values save instantly and never need approval
   const play = (patch: Record<string, unknown>, local: Partial<CharacterData>) => {
-    ownTap.current = Date.now();
+    tapSeq.current++; saving.current++;
     setD({ ...d, ...local });
-    api.patch(`/characters/${id}/play`, patch).catch((e) => toast(e.message));
+    api.patch(`/characters/${id}/play`, patch).catch((e) => toast(e.message)).finally(() => {
+      saving.current--;
+      if (saving.current === 0 && missed.current) { missed.current = false; refreshPlay(); }
+    });
   };
   const r: Roll = roll ?? ((expr, label) => toast(`Open this sheet from the campaign's table to roll ${label}`));
   const rollD20 = (bonus: number, label: string) => r(`1d20${bonus >= 0 ? "+" : ""}${bonus}`, `${d.name}: ${label}`);
