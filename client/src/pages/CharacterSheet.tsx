@@ -70,6 +70,18 @@ export function CharacterPage({ id, roll, onDone, changed, nav }: { id: number; 
       lastServer.current = fresh.data;
     }).catch(() => {});
   }, [changed?.at]);
+
+  // The table changed this hero (damage, healing, a condition, a feature use): show it here straight away.
+  // Skipped for a moment after your own tap, so a quick second tap isn't undone by the echo of the first.
+  const ownTap = useRef(0);
+  useEffect(() => {
+    if (changed?.what !== "characters" || Date.now() - ownTap.current < 2000) return;
+    api.get<any>(`/characters/${id}`).then((fresh) => {
+      lastServer.current = fresh.data;
+      setD((cur) => (cur ? mergePlay(cur, normalizeCharacter(fresh.data)) : cur));
+      if (!dirty) reload(); // never while you have unsaved edits: reloading would throw them away
+    }).catch(() => {});
+  }, [changed?.at]);
   useEffect(() => {
     if (c) {
       lastServer.current = c.data;
@@ -88,6 +100,7 @@ export function CharacterPage({ id, roll, onDone, changed, nav }: { id: number; 
   const upd = (patch: Partial<CharacterData>) => { setD({ ...d, ...patch }); setDirty(true); };
   // In-play values save instantly and never need approval
   const play = (patch: Record<string, unknown>, local: Partial<CharacterData>) => {
+    ownTap.current = Date.now();
     setD({ ...d, ...local });
     api.patch(`/characters/${id}/play`, patch).catch((e) => toast(e.message));
   };
