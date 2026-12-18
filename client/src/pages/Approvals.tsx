@@ -46,7 +46,7 @@ function ApprovalCard({ a, campaign, reload }: { a: any; campaign: Campaign; rel
       {a.note && <p style={{ whiteSpace: "pre-wrap" }}>“{a.note}”</p>}
       <details open={a.changes.length <= 12}>
         <summary>{a.changes.length === 1 && a.changes[0] === "New character" ? "New character" : `${a.changes.length} change${a.changes.length === 1 ? "" : "s"}`}</summary>
-        <ul>{a.changes.map((c: string, i: number) => <li key={i} style={{ fontFamily: "monospace", fontSize: 12 }}>{c}</li>)}</ul>
+        <ul>{a.changes.map((c: string, i: number) => { const k = c.indexOf(": "); return <li key={i} style={{ fontSize: 13 }}>{k > 0 ? <><b>{fieldLabel(c.slice(0, k))}</b>{c.slice(k)}</> : c}</li>; })}</ul>
       </details>
 
       <div className="card" style={{ background: "var(--panel-2)" }}>

@@ -530,10 +530,11 @@ export function diffCharacter(beforeSheet: CharacterData | null, afterSheet: Cha
 
 const FIELD_LABELS: Record<string, string> = {
   "abilities.str": "Strength", "abilities.dex": "Dexterity", "abilities.con": "Constitution", "abilities.int": "Intelligence", "abilities.wis": "Wisdom", "abilities.cha": "Charisma",
-  "hp.max": "Max hit points", ac: "Armor class", saveProficiencies: "Saving throws", skillProficiencies: "Skills", skillExpertise: "Expertise",
+  "hp.max": "Max hit points", ac: "Armor class", "currency.cp": "Copper", "currency.sp": "Silver", "currency.ep": "Electrum", "currency.gp": "Gold", "currency.pp": "Platinum", saveProficiencies: "Saving throws", skillProficiencies: "Skills", skillExpertise: "Expertise",
   proficienciesText: "Proficiencies & languages", initiativeBonus: "Initiative bonus", classes: "Classes", spells: "Spells", attacks: "Attacks",
   inventory: "Equipment", features: "Features & traits", species: "Species / race", background: "Background", alignment: "Alignment", experience: "Experience",
-  speed: "Speed", name: "Name",
+  speed: "Speed", name: "Name", resources: "Limited-use features", personality: "Personality, ideals, bonds & flaws", backstory: "Backstory", notes: "Notes",
+  currency: "Coins", portraitUrl: "Portrait", fullBodyUrl: "Full-body picture", rulesVersion: "Rules edition", spellAbility: "Spellcasting ability",
 };
 /** Friendly name for a sheet field path like "abilities.dex". */
 export function fieldLabel(f: string) {
