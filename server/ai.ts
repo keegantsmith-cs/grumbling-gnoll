@@ -639,7 +639,10 @@ export async function characterArtPrompt(campaignId: number | null, userId: numb
 
 // ---------- Reading adventure modules ----------
 
-const AdventureChunkSchema = z.object({
+// What the AI fills in. Every stat block goes in `monsters` (the big stat-block layout appears only ONCE in the form:
+// putting it inside each NPC as well made the form too large for Claude to accept). NPCs only say whether their own
+// stat block is printed, and readAdventureChunk() moves that monster onto the NPC afterwards.
+const AdventureWireSchema = z.object({
   sections: z.array(z.object({
     title: z.string(),
     continues_previous: z.boolean(),
@@ -652,7 +655,7 @@ const AdventureChunkSchema = z.object({
   npcs: z.array(z.object({
     name: z.string(), role: z.string(), description: z.string(), where: z.string(),
     stat_reference: z.string(),
-    stats: MonsterSchema.nullable(),
+    has_own_stat_block: z.boolean(),
   })),
   monsters: z.array(MonsterSchema),
   items: z.array(ItemSchema),
@@ -665,18 +668,49 @@ const AdventureChunkSchema = z.object({
     description: z.string(),
   })),
 });
-export type AdventureChunk = z.infer<typeof AdventureChunkSchema>;
+type AdventureWire = z.infer<typeof AdventureWireSchema>;
+type Monster = z.infer<typeof MonsterSchema>;
+/** What the rest of the site gets: each NPC carries its own stat block (or null), and those aren't repeated under monsters. */
+export type AdventureChunk = Omit<AdventureWire, "npcs"> & { npcs: (Omit<AdventureWire["npcs"][number], "has_own_stat_block"> & { stats: Monster | null })[] };
+
+function attachNpcStats(w: AdventureWire): AdventureChunk {
+  const key = (n: string) => n.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const monsters = [...w.monsters];
+  const npcs = w.npcs.map(({ has_own_stat_block, ...n }) => {
+    let stats: Monster | null = null;
+    if (has_own_stat_block) {
+      const i = monsters.findIndex((m) => key(m.name) === key(n.name));
+      if (i >= 0) stats = monsters.splice(i, 1)[0];
+    }
+    return { ...n, stats };
+  });
+  return { ...w, npcs, monsters };
+}
+
+/** Claude refuses an answer form (structured-output schema) that compiles to too large a grammar. */
+function isGrammarTooLarge(e: unknown) {
+  return e instanceof Anthropic.BadRequestError && /grammar is too large|reduce the number of strict tools|simplify your (tool )?schemas/i.test(e.message);
+}
+
+/** The JSON object in a plain-text answer (without code fences or words around it). */
+function jsonFromText(text: string): unknown {
+  const t = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  const a = t.indexOf("{"), b = t.lastIndexOf("}");
+  return JSON.parse(a >= 0 && b > a ? t.slice(a, b + 1) : t);
+}
 
 export async function readAdventureChunk(opts: {
   campaignId: number; userId: number; pdfBase64: string; pageLabel: string; edition: string; targetRules: string; title: string; previousTitles: string[];
 }): Promise<AdventureChunk> {
   const anthropic = getClient();
   const is5e = /^5e/i.test(opts.edition);
-  try {
+  // Normally Claude fills in the answer form directly. If it ever says the form is too large, ask once more with the form
+  // described in the instructions instead; the answer is checked against the same form either way.
+  const ask = async (withForm: boolean) => {
     const stream = anthropic.beta.messages.stream({
       ...callParams("reading"),
       max_tokens: 64000,
-      output_config: { effort: "low", format: betaZodOutputFormat(AdventureChunkSchema) },
+      output_config: withForm ? { effort: "low", format: betaZodOutputFormat(AdventureWireSchema) } : { effort: "low" },
       system: `${BASE_SYSTEM}\n\nYou are preparing a DM's private run-guide for an adventure module they own, to be played with D&D 5th Edition (${opts.targetRules} rules).${is5e ? "" : `\n\nThe adventure was written for ${opts.edition}, so convert its monsters and items to 5e.\n\n${CONVERT_GUIDE}`}`,
       messages: [{
         role: "user",
@@ -693,13 +727,16 @@ Build the run-guide for these pages:
   - dm_notes: Markdown bullets with what the DM needs at the table: key NPCs and their motives, creatures and numbers, traps/hazards with DCs (converted to 5e), treasure, clues, and where things lead next. Keep it tight.
   - read_aloud: the most important boxed/read-aloud text, condensed, or "" if none.
 - npcs: named characters introduced on these pages (not ones only mentioned in passing).
-  - If the NPC's own stat block is printed here, put it in stats${is5e ? "" : " (converted to 5e)"} and don't repeat it under monsters.
-  - If the text says to use a standard stat block (e.g. "use the Bandit Captain statistics", or old-edition stats like "F5, AC 4, hp 30"), put that in stat_reference${is5e ? "" : " along with the closest 5e equivalent"}, and set stats to null.
-  - Otherwise stat_reference is "" and stats is null.
+  - If the NPC's own stat block is printed here, put that stat block in monsters${is5e ? "" : " (converted to 5e)"} under exactly the NPC's name, and set has_own_stat_block = true.
+  - If the text says to use a standard stat block (e.g. "use the Bandit Captain statistics", or old-edition stats like "F5, AC 4, hp 30"), put that in stat_reference${is5e ? "" : " along with the closest 5e equivalent"}, and set has_own_stat_block = false.
+  - Otherwise stat_reference is "" and has_own_stat_block = false.
 - monsters: ${is5e ? "only NEW or unique creatures with full stat blocks printed on these pages (skip standard Monster Manual creatures that are only referenced)" : "every creature with stats on these pages, converted to 5e"}.
 - items: magic items described on these pages${is5e ? "" : ", converted to 5e"}.
 - maps: every page that shows a map (dungeon/building floor plan, battle map, region or world map). page is the PDF page number counting from 1 for the FIRST page you were given as ${opts.pageLabel.replace("pages ", "").split("-")[0]} (i.e. use the real page numbers in that range). has_grid: the grid printed on the map. cells_across: roughly how many grid squares/hexes span the map's width (0 if no grid or unsure). description: one line (what it shows, scale if printed).
-Skip front matter, credits, ads, and the table of contents. Use empty lists when there's nothing.`,
+Skip front matter, credits, ads, and the table of contents. Use empty lists when there's nothing.${withForm ? "" : `
+
+Reply with only one JSON object (no other words, no code fences) that matches this JSON Schema exactly:
+${JSON.stringify(z.toJSONSchema(AdventureWireSchema))}`}`,
           },
         ],
       }],
@@ -707,10 +744,18 @@ Skip front matter, credits, ads, and the table of contents. Use empty lists when
     const msg = await stream.finalMessage();
     checkStop(msg);
     const text = msg.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
-    const parsed = AdventureChunkSchema.safeParse(JSON.parse(text));
+    const parsed = AdventureWireSchema.safeParse(withForm ? JSON.parse(text) : jsonFromText(text));
     if (!parsed.success) throw new AIError("The AI's reading of those pages came back in an unexpected format.");
     logUsage(opts.campaignId, opts.userId, "adventure", `${opts.title} ${opts.pageLabel}`, { sections: parsed.data.sections.length }, msg);
-    return parsed.data;
+    return attachNpcStats(parsed.data);
+  };
+  try {
+    try {
+      return await ask(true);
+    } catch (e) {
+      if (!isGrammarTooLarge(e)) throw e;
+      return await ask(false);
+    }
   } catch (e) {
     if (e instanceof SyntaxError) throw new AIError("The AI's reading came back incomplete. Retry and it will continue from where it stopped.");
     friendlyError(e);
