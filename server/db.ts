@@ -534,3 +534,28 @@ CREATE TABLE IF NOT EXISTS scene_cards (
 );
 CREATE INDEX IF NOT EXISTS idx_scene_cards ON scene_cards(campaign_id);
 `);
+
+// AI companions: a talking weapon, familiar or spirit the DM attaches to one hero; that hero's player chats with it
+db.exec(`
+CREATE TABLE IF NOT EXISTS companions (
+  id INTEGER PRIMARY KEY,
+  campaign_id INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+  character_id INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  icon TEXT NOT NULL DEFAULT '🗡️',
+  intro TEXT NOT NULL DEFAULT '',
+  persona TEXT NOT NULL DEFAULT '',
+  enabled INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_companions_campaign ON companions(campaign_id);
+CREATE TABLE IF NOT EXISTS companion_messages (
+  id INTEGER PRIMARY KEY,
+  companion_id INTEGER NOT NULL REFERENCES companions(id) ON DELETE CASCADE,
+  role TEXT NOT NULL,            -- 'player' (the hero's player), 'companion' (the AI), 'dm' (the DM speaking as the companion)
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  text TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_companion_messages ON companion_messages(companion_id);
+`);

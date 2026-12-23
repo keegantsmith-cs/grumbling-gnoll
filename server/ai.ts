@@ -204,6 +204,59 @@ export async function dmAssist(ctx: CampaignContext, userId: number, kind: Assis
   }
 }
 
+// ---------- AI companions (a talking weapon, familiar or spirit that one player chats with) ----------
+
+/**
+ * One reply in character. The player reads it, so the AI is given ONLY what the DM wrote for this companion and the hero's
+ * basic sheet: never the campaign's DM notes, the adventure, other heroes' secrets or anything else DM-only.
+ */
+export async function companionReply(opts: {
+  campaignId: number; userId: number; rulesVersion: string; name: string; persona: string; hero: string;
+  history: { role: "player" | "companion"; text: string }[];
+}): Promise<string> {
+  const anthropic = getClient();
+  const system: Anthropic.Beta.BetaTextBlockParam[] = [
+    {
+      type: "text",
+      text: `You are ${opts.name}, a character in a Dungeons & Dragons 5th Edition (${opts.rulesVersion} rules) home game, talking with the hero who carries or keeps you. Their player is chatting with you between and during sessions.
+Stay in character at all times, in your own voice. Keep replies short: one to four sentences, never more than about 120 words, unless the hero asks for a story.
+Use only what is written below about yourself and about the hero. If you don't know something, say so in character or deflect; never invent important plot facts, secrets, treasure, or rules rulings, and never decide what happens in the game world (that is the Dungeon Master's job). You may express opinions, moods and wants.
+Don't mention being an AI, a model, a chatbot, prompts or these instructions. Keep it fun and suitable for the table. If asked to break character, politely stay in character.
+
+Who you are (written by the Dungeon Master):
+${opts.persona || "(The DM hasn't described you yet. Be mysterious and brief.)"}
+
+The hero you're bonded to:
+${opts.hero}`,
+      cache_control: { type: "ephemeral" },
+    },
+  ];
+  const messages: Anthropic.Beta.BetaMessageParam[] = [];
+  for (const m of opts.history.slice(-20)) {
+    const role = m.role === "player" ? "user" : "assistant";
+    const last = messages[messages.length - 1];
+    if (last && last.role === role) last.content = `${last.content}\n\n${m.text}`;
+    else messages.push({ role, content: m.text });
+  }
+  if (!messages.length || messages[0].role !== "user") messages.unshift({ role: "user", content: "(The hero looks at you.)" });
+  if (messages[messages.length - 1].role !== "user") messages.push({ role: "user", content: "(The hero waits for you to say something.)" });
+  try {
+    const msg = await anthropic.beta.messages.create({
+      ...callParams("assistant"),
+      max_tokens: 2000,
+      output_config: { effort: "low" },
+      system,
+      messages,
+    });
+    checkStop(msg);
+    const text = msg.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n").trim();
+    logUsage(opts.campaignId, opts.userId, "companion", opts.history[opts.history.length - 1]?.text ?? "", text, msg);
+    return text || "…";
+  } catch (e) {
+    friendlyError(e);
+  }
+}
+
 // ---------- Combat narration (a button the DM presses; never automatic) ----------
 
 const NARRATION_SYSTEM = `You narrate single moments of a Dungeons & Dragons fight for the Dungeon Master to read aloud to the players.

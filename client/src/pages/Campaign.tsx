@@ -30,6 +30,8 @@ const HandoutsTab = lazy(() => import("../components/Handouts").then((m) => ({ d
 const LootTab = lazy(() => import("../components/Loot").then((m) => ({ default: m.LootTab })));
 const Tonight = lazy(() => import("./Tonight").then((m) => ({ default: m.Tonight })));
 const History = lazy(() => import("./History").then((m) => ({ default: m.History })));
+const CompanionTab = lazy(() => import("../components/Companions").then((m) => ({ default: m.CompanionTab })));
+const CompanionsDM = lazy(() => import("../components/Companions").then((m) => ({ default: m.CompanionsDM })));
 const NoticeBoard = lazy(() => import("../components/NoticeBoard").then((m) => ({ default: m.NoticeBoard })));
 
 export interface Campaign {
@@ -54,10 +56,13 @@ export function CampaignPage({ id, tab, sub }: { id: number; tab: string; sub?: 
   const { status } = useStatus();
   const moments = useMoments(live, id, status.user?.id ?? 0, !!campaign?.isDM);
   const approvals = useLoad<any[]>(campaign?.isDM ? `/campaigns/${id}/approvals` : null, [campaign?.isDM]);
+  // AI companions: the DM sees all of them; a player only the ones bonded to their own heroes (each gets its own tab)
+  const companions = useLoad<import("../components/Companions").Companion[]>(`/campaigns/${id}/companions`, [id]);
 
   useEffect(() => {
     if (live.changed.what === "campaign") reload();
     if (live.changed.what === "approvals" || live.changed.what === "characters") approvals.reload();
+    if (live.changed.what === "companions") companions.reload();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [live.changed]);
 
@@ -69,13 +74,15 @@ export function CampaignPage({ id, tab, sub }: { id: number; tab: string; sub?: 
     ["table", "🎲 Table"],
     ...(dm ? ([["tonight", "🧭 Tonight"]] as [string, string][]) : []),
     ["characters", "🧝 Characters"],
+    // a player's companions each get their own tab, e.g. "🗡️ Pulverizer"
+    ...(!dm ? (companions.data ?? []).map((c) => [`companion-${c.id}`, `${c.icon} ${c.name}`] as [string, string]) : []),
     ...(dm ? ([["approvals", "✅ Approvals", approvals.data?.length ?? 0]] as [string, string, number][]) : []),
     ...(dm ? ([["maps", "🗺️ Maps"], ["adventures", "📚 Adventures"]] as [string, string][]) : []),
     ...(dm ? ([["ambience", "🎵 Ambience"], ["handouts", "📜 Handouts"], ["loot", "💰 Loot"]] as [string, string][]) : []),
     ["notices", "📌 Notice board"],
     ["compendium", "📖 Compendium"],
     ["history", "🕰️ History"],
-    ...(dm ? ([["assistant", "🧙 AI Assistant"], ["convert", "🔄 Convert editions"]] as [string, string][]) : []),
+    ...(dm ? ([["companions", "🧞 Companions"], ["assistant", "🧙 AI Assistant"], ["convert", "🔄 Convert editions"]] as [string, string][]) : []),
     ["settings", dm ? "⚙️ Settings" : "ℹ️ About"],
     ["help", "❓ How to play"],
   ];
@@ -125,6 +132,8 @@ export function CampaignPage({ id, tab, sub }: { id: number; tab: string; sub?: 
           {tab === "history" && <History campaign={campaign} openId={sub} changed={live.changed} />}
           {tab === "notices" && <NoticeBoard campaign={campaign} changed={live.changed} />}
           {tab === "compendium" && <Compendium campaign={campaign} changed={live.changed} />}
+          {tab === "companions" && dm && <CompanionsDM campaign={campaign} live={live} companions={companions.data ?? []} reload={companions.reload} />}
+          {tab.startsWith("companion-") && !dm && <CompanionTab campaign={campaign} live={live} companion={(companions.data ?? []).find((c) => `companion-${c.id}` === tab)} />}
           {tab === "assistant" && dm && <Assistant campaign={campaign} />}
           {tab === "convert" && dm && <Converter campaign={campaign} changed={live.changed} />}
           {tab === "settings" && <Settings campaign={campaign} reload={reload} />}
