@@ -767,3 +767,5 @@ button.big { font-size: 18px; padding: 10px 22px; min-height: 44px; }
 .companion-who { font-size: 12px; font-weight: 700; color: var(--gold); margin-bottom: 2px; }
 .companion-input textarea { flex: 1; min-height: 44px; resize: vertical; }
 @media (max-width: 600px) { .companion-msg { max-width: 95%; } .companion-log { max-height: 55vh; } }
+.companion-note { border-top: 1px solid var(--line); padding: 6px 0; }
+.companion-note textarea, .companion-notes > textarea { width: 100%; }

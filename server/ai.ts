@@ -213,6 +213,8 @@ export async function dmAssist(ctx: CampaignContext, userId: number, kind: Assis
 export async function companionReply(opts: {
   campaignId: number; userId: number; rulesVersion: string; name: string; persona: string; hero: string;
   history: { role: "player" | "companion"; text: string }[];
+  /** extra context the DM added over time, oldest first */
+  notes?: string[];
 }): Promise<string> {
   const anthropic = getClient();
   const system: Anthropic.Beta.BetaTextBlockParam[] = [
@@ -225,7 +227,7 @@ Don't mention being an AI, a model, a chatbot, prompts or these instructions. Ke
 
 Who you are (written by the Dungeon Master):
 ${opts.persona || "(The DM hasn't described you yet. Be mysterious and brief.)"}
-
+${opts.notes?.length ? `\nMore about you, added by the Dungeon Master as the story went on (oldest first; if something here contradicts what's above, the newer note wins):\n${opts.notes.map((n) => `- ${n}`).join("\n")}\n` : ""}
 The hero you're bonded to:
 ${opts.hero}`,
       cache_control: { type: "ephemeral" },

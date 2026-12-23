@@ -110,6 +110,7 @@ export function CompanionsDM({ campaign, live, companions, reload }: { campaign:
             <button className="small" onClick={() => confirm(`Clear the whole conversation with ${open.name}?`) && act(() => api.del(`/companions/${open.id}/messages`), "Conversation cleared")}>Clear conversation</button>
             <button className="small danger" onClick={() => confirm(`Remove ${open.name} and its conversation?`) && act(async () => { await api.del(`/companions/${open.id}`); setOpenId(null); }, "Removed")}>Remove</button>
           </div>
+          <CompanionNotes key={`n${open.id}`} companion={open} />
           <h3>Conversation with {open.characterName} <span className="muted" style={{ fontSize: 13, fontWeight: 400 }}>({open.playerName})</span></h3>
           <CompanionChat companion={open} live={live} isDM />
         </div>
@@ -151,6 +152,53 @@ function CompanionForm({ existing, heroes, onSave }: { existing?: Companion; her
       </label>
       <button className="primary" disabled={!name.trim() || (!existing && !characterId) || !changed}
         onClick={() => onSave({ ...(existing ? {} : { characterId }), name, icon, intro, persona })}>{existing ? "Save changes" : "Create companion"}</button>
+    </div>
+  );
+}
+
+interface Note { id: number; text: string; createdAt: string; updatedAt: string }
+const day = (sql: string) => new Date(String(sql).replace(" ", "T") + "Z").toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
+
+/** More context the DM adds over time: things the companion has learned, new secrets it keeps, how it has changed. DM-only. */
+function CompanionNotes({ companion }: { companion: Companion }) {
+  const { toast } = useStatus();
+  const { data, reload } = useLoad<Note[]>(`/companions/${companion.id}/notes`, [companion.id]);
+  const [text, setText] = useState("");
+  const [editing, setEditing] = useState<{ id: number; text: string } | null>(null);
+  const act = async (fn: () => Promise<unknown>, done?: string) => { try { await fn(); await reload(); if (done) toast(done); } catch (e) { toast((e as Error).message); } };
+  const add = () => text.trim() && act(async () => { await api.post(`/companions/${companion.id}/notes`, { text }); setText(""); }, `Added. ${companion.name} will remember it from its next reply.`);
+
+  return (
+    <div className="card companion-notes" style={{ margin: "0 0 12px" }}>
+      <b>📝 More about {companion.name}</b>
+      <p className="muted" style={{ fontSize: 13, margin: "2px 0 8px" }}>Add to {companion.name}'s story as the campaign goes on: what it has learned, who it has met, how it has changed. Only you see these; the AI reads them along with the personality above (newer notes win if they disagree). Like the personality, anything here may come up in its answers.</p>
+      {data?.length === 0 && <p className="muted" style={{ fontSize: 13 }}>No notes yet.</p>}
+      {data?.map((n) => (
+        <div key={n.id} className="companion-note">
+          {editing?.id === n.id ? (
+            <>
+              <textarea rows={3} value={editing.text} onChange={(e) => setEditing({ id: n.id, text: e.target.value })} maxLength={2000} aria-label="Edit note" />
+              <div className="row" style={{ gap: 6, marginTop: 4 }}>
+                <button className="small primary" disabled={!editing.text.trim()} onClick={() => act(async () => { await api.patch(`/companion-notes/${n.id}`, { text: editing.text }); setEditing(null); }, "Saved")}>Save</button>
+                <button className="small" onClick={() => setEditing(null)}>Cancel</button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div style={{ whiteSpace: "pre-wrap" }}>{n.text}</div>
+              <div className="row" style={{ gap: 6, alignItems: "center" }}>
+                <span className="muted" style={{ fontSize: 12 }}>{day(n.createdAt)}{n.updatedAt !== n.createdAt ? " · edited" : ""}</span>
+                <span className="grow" />
+                <button className="small" onClick={() => setEditing({ id: n.id, text: n.text })}>Edit</button>
+                <button className="small danger" onClick={() => confirm("Remove this note?") && act(() => api.del(`/companion-notes/${n.id}`), "Removed")}>Remove</button>
+              </div>
+            </>
+          )}
+        </div>
+      ))}
+      <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} style={{ marginTop: 6 }} aria-label={`New note about ${companion.name}`}
+        placeholder={`e.g. "Session 4: ${companion.name} learned that the forge-hall of Kragmoor was burned by the Ash Cult. It's furious and wants revenge."`} />
+      <button className="primary" style={{ marginTop: 4 }} disabled={!text.trim()} onClick={add}>Add note</button>
     </div>
   );
 }

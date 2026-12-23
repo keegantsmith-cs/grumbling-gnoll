@@ -559,3 +559,14 @@ CREATE TABLE IF NOT EXISTS companion_messages (
 );
 CREATE INDEX IF NOT EXISTS idx_companion_messages ON companion_messages(companion_id);
 `);
+// Extra context the DM adds to a companion over time ("after session 4 it learned..."); DM-only, read by the companion's AI
+db.exec(`
+CREATE TABLE IF NOT EXISTS companion_notes (
+  id INTEGER PRIMARY KEY,
+  companion_id INTEGER NOT NULL REFERENCES companions(id) ON DELETE CASCADE,
+  text TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_companion_notes ON companion_notes(companion_id);
+`);

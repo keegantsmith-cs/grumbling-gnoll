@@ -112,6 +112,24 @@ test("the DM reads along and can answer as the companion (the player just sees t
   assert.equal(forSam.at(-1).text, "Goblins. Always goblins.");
 });
 
+test("the DM adds more context over time; only the DM sees it, and the AI reads it", async () => {
+  const n = await dm.post(`/companions/${cid}/notes`, { text: "NOTE: learned the forge-hall burned" });
+  assert.equal(n.status, 200);
+  for (const c of [sam, jo, outsider]) {
+    assert.equal((await c.get(`/companions/${cid}/notes`)).status, 404, "players never see the notes");
+    assert.equal((await c.post(`/companions/${cid}/notes`, { text: "x" })).status, 404);
+    assert.equal((await c.patch(`/companion-notes/${n.data.id}`, { text: "x" })).status, 404);
+    assert.equal((await c.delete(`/companion-notes/${n.data.id}`)).status, 404);
+  }
+  assert.equal(has((await sam.get(`/campaigns/${campaignId}/companions`)).data, "NOTE:"), false);
+  assert.equal((await dm.patch(`/companion-notes/${n.data.id}`, { text: "NOTE: learned the forge-hall burned; wants revenge" })).status, 200);
+  claudeSaw.length = 0;
+  await sam.post(`/companions/${cid}/messages`, { text: "What's wrong?" });
+  assert.ok(JSON.stringify(claudeSaw[0]).includes("wants revenge"), "the AI gets the edited note");
+  await dm.delete(`/companion-notes/${n.data.id}`);
+  assert.equal((await dm.get(`/companions/${cid}/notes`)).data.length, 0);
+});
+
 test("switched off, the companion disappears for the player; removed, it's gone", async () => {
   await dm.patch(`/companions/${cid}`, { enabled: false });
   assert.equal((await sam.get(`/campaigns/${campaignId}/companions`)).data.length, 0);

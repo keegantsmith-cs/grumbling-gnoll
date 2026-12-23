@@ -127,7 +127,8 @@ companionRoutes.post("/companions/:cid/messages", async (req, res) => {
   const history = all("SELECT role, text FROM companion_messages WHERE companion_id = ? ORDER BY id DESC LIMIT 20", c.id).reverse()
     .map((m) => ({ role: (m.role === "player" ? "player" : "companion") as "player" | "companion", text: String(m.text) }));
   try {
-    const reply = await companionReply({ campaignId: c.campaign_id, userId: req.user!.id, rulesVersion: ch.rules_version, name: c.name, persona: c.persona, hero, history });
+    const notes = all("SELECT text FROM companion_notes WHERE companion_id = ? ORDER BY id", c.id).map((n) => String(n.text));
+    const reply = await companionReply({ campaignId: c.campaign_id, userId: req.user!.id, rulesVersion: ch.rules_version, name: c.name, persona: c.persona, hero, history, notes });
     run("INSERT INTO companion_messages (companion_id, role, text) VALUES (?, 'companion', ?)", c.id, reply.slice(0, 4000));
     ping(c);
     res.json({ ok: true });
@@ -142,5 +143,48 @@ companionRoutes.delete("/companions/:cid/messages", (req, res) => {
   if (!isDM) throw new HttpError(403, "Only the DM can clear the conversation");
   run("DELETE FROM companion_messages WHERE companion_id = ?", c.id);
   ping(c);
+  res.json({ ok: true });
+});
+
+// ---------- Context notes: more about the companion, added by the DM over time (DM-only; the AI reads them) ----------
+
+const MAX_NOTES = 60;
+const noteOut = (n: Row) => ({ id: n.id, text: n.text, createdAt: n.created_at, updatedAt: n.updated_at });
+/** a note and its companion, for the DM only (anyone else: not found) */
+function noteAccess(noteId: number, userId: number) {
+  const n = one("SELECT * FROM companion_notes WHERE id = ?", noteId);
+  if (!n) throw new HttpError(404, "Not found");
+  const { c, isDM } = access(n.companion_id, userId);
+  if (!isDM) throw new HttpError(404, "Not found");
+  return { n, c };
+}
+
+companionRoutes.get("/companions/:cid/notes", (req, res) => {
+  const { c, isDM } = access(num(req.params.cid), req.user!.id);
+  if (!isDM) throw new HttpError(404, "Not found");
+  res.json(all("SELECT * FROM companion_notes WHERE companion_id = ? ORDER BY id", c.id).map(noteOut));
+});
+
+companionRoutes.post("/companions/:cid/notes", (req, res) => {
+  const { c, isDM } = access(num(req.params.cid), req.user!.id);
+  if (!isDM) throw new HttpError(404, "Not found");
+  const text = String(req.body?.text ?? "").trim().slice(0, 2000);
+  if (!text) throw new HttpError(400, "Write something first");
+  if ((one("SELECT COUNT(*) AS n FROM companion_notes WHERE companion_id = ?", c.id)!.n as number) >= MAX_NOTES) throw new HttpError(400, `That's the most notes one companion can have (${MAX_NOTES}). Combine a few, or move the lasting ones into its personality.`);
+  const r = run("INSERT INTO companion_notes (companion_id, text) VALUES (?, ?)", c.id, text);
+  res.json(noteOut(one("SELECT * FROM companion_notes WHERE id = ?", r.lastInsertRowid)!));
+});
+
+companionRoutes.patch("/companion-notes/:nid", (req, res) => {
+  const { n } = noteAccess(num(req.params.nid), req.user!.id);
+  const text = String(req.body?.text ?? "").trim().slice(0, 2000);
+  if (!text) throw new HttpError(400, "Write something first");
+  run("UPDATE companion_notes SET text = ?, updated_at = datetime('now') WHERE id = ?", text, n.id);
+  res.json({ ok: true });
+});
+
+companionRoutes.delete("/companion-notes/:nid", (req, res) => {
+  const { n } = noteAccess(num(req.params.nid), req.user!.id);
+  run("DELETE FROM companion_notes WHERE id = ?", n.id);
   res.json({ ok: true });
 });
