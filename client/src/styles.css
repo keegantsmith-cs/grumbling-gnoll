@@ -744,3 +744,15 @@ button.big { font-size: 18px; padding: 10px 22px; min-height: 44px; }
 .pdf-choice { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; margin: 0; min-height: 40px; color: var(--text); }
 .pdf-choice input { margin-top: 3px; flex: none; width: 18px; height: 18px; }
 @media (max-width: 700px) { .pdf-options { position: fixed; left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; } }
+
+/* DM's monster reference (Tonight page and the Table's 🐉 Monsters tab) */
+.monster-ref-chips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 6px 0; font-size: 13px; }
+.monster-ref-results { display: flex; flex-direction: column; margin-top: 6px; max-height: 260px; overflow-y: auto; }
+.monster-ref-hit { text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 6px 4px; color: var(--text); font-size: 14px; }
+.monster-ref-hit:hover, .monster-ref-hit.active { background: var(--panel-2); }
+.monster-ref-hit .muted { font-size: 12px; }
+.monster-ref-open { margin-top: 8px; }
+.monster-ref-pin { border-top: 1px solid var(--line); padding: 4px 0; }
+.monster-ref-pin summary { cursor: pointer; display: flex; gap: 6px; align-items: center; }
+.monster-ref-pin summary .muted { font-size: 12px; }
+.monster-ref.compact .monster-ref-results { max-height: 200px; }

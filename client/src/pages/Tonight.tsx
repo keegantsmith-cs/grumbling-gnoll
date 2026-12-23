@@ -10,6 +10,7 @@ import { Spotlight } from "../components/Spotlight";
 import { BreakControl } from "../components/Break";
 import { SceneCards } from "../components/SceneCard";
 import { CallRollButton } from "../components/Suspense";
+import { MonsterReference } from "../components/MonsterReference";
 
 interface Dash {
   plan: string; notes: string; nextSessionAt: string | null; sessionNote: string; mapName: string | null; inFight: boolean;
@@ -67,6 +68,13 @@ export function Tonight({ campaign, changed, live }: { campaign: Campaign; chang
         <EndTheNight campaignId={campaign.id} />
       </div>
       <div style={{ marginBottom: 12 }}><SceneCards campaign={campaign} /></div>
+
+      <details className="card" style={{ marginBottom: 12 }} open>
+        <summary><b>🐉 Monster reference</b> <span className="muted" style={{ fontSize: 13 }}>stat blocks from your Compendium and the free rules; pin the ones you need tonight</span></summary>
+        <div style={{ marginTop: 8 }}>
+          <MonsterReference campaignId={campaign.id} onMap={(live.map?.tokens ?? []).filter((t) => !t.characterId).map((t) => t.name)} />
+        </div>
+      </details>
 
       <div className="tonight-grid">
         <div className="card tonight-wide">
