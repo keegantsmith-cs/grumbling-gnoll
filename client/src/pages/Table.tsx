@@ -13,6 +13,7 @@ import { InitiativePanel } from "../components/Initiative";
 import { PartyPanel } from "../components/Party";
 import { Markdown } from "../components/Markdown";
 import { MonsterDrop } from "../components/MonsterDrop";
+import { MonsterReference } from "../components/MonsterReference";
 import { NpcMaker } from "../components/NpcMaker";
 import { RingEditor, RingsLayer } from "../components/Rings";
 import { EncounterBuilder } from "../components/EncounterBuilder";
@@ -35,7 +36,7 @@ function useHtmlImage(url: string | null | undefined) {
 }
 
 export function TableView({ campaign, live }: { campaign: Campaign; live: CampaignSocket }) {
-  const [side, setSide] = useState<"chat" | "init" | "combat" | "stats" | "party" | "key">("chat");
+  const [side, setSide] = useState<"chat" | "init" | "combat" | "stats" | "party" | "key" | "monsters">("chat");
   const [combatToken, setCombatToken] = useState<number | null>(null);
   const map = live.map;
   const { status } = useStatus();
@@ -74,12 +75,14 @@ export function TableView({ campaign, live }: { campaign: Campaign; live: Campai
           <button className={side === "combat" ? "active" : ""} onClick={() => setSide("combat")}>⚔ Combat</button>
           <button className={side === "stats" ? "active" : ""} onClick={() => setSide("stats")} title="Damage, healing and knockouts for each fight">📊 Stats</button>
           <button className={side === "party" ? "active" : ""} onClick={() => setSide("party")}>{campaign.isDM ? "Party" : "My character"}</button>
+          {campaign.isDM && <button className={side === "monsters" ? "active" : ""} onClick={() => setSide("monsters")} title="Look up monster stat blocks (only you see this)">🐉 Monsters</button>}
           {campaign.isDM && map?.dmKey && <button className={side === "key" ? "active" : ""} onClick={() => setSide("key")}>Map key</button>}
         </div>
         {side === "chat" && <ChatPanel campaign={campaign} live={live} />}
         {side === "init" && <div className="side-body"><InitiativePanel campaign={campaign} live={live} /></div>}
         {side === "combat" && <div className="side-body"><CombatPanel campaign={campaign} live={live} tokenId={combatToken} setTokenId={setCombatToken} /></div>}
         {side === "stats" && <div className="side-body"><EncounterStats campaign={campaign} live={live} /></div>}
+        {side === "monsters" && campaign.isDM && <div className="side-body"><MonsterReference campaignId={campaign.id} compact onMap={(map?.tokens ?? []).filter((t) => !t.characterId).map((t) => t.name)} /></div>}
         {side === "party" && <div className="side-body"><PartyPanel campaign={campaign} live={live} /></div>}
         {side === "key" && map?.dmKey && (
           <div className="side-body">
