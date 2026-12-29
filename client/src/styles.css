@@ -780,3 +780,7 @@ button.big { font-size: 18px; padding: 10px 22px; min-height: 44px; }
 .pill.good { border-color: #6aa05a; color: #9fd08c; }
 .earlier-summary { display: flex; gap: 8px; align-items: center; cursor: pointer; }
 .init-prepared { margin-top: 8px; } .init-prepared summary { cursor: pointer; padding: 4px 0; }
+/* DM-only notes on a character: each folds to one line */
+button.link.dm-note-toggle { text-decoration: none; color: var(--text); text-align: left; min-width: 0; display: flex; gap: 4px; align-items: center; }
+.dm-note-preview { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+button.link.dm-note-toggle:hover .dm-note-preview { color: var(--gold); }

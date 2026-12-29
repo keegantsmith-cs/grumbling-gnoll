@@ -579,6 +579,10 @@ function DmSecretNotes({ id, initial, name }: { id: number; initial: any[]; name
   const [text, setText] = useState("");
   const [editing, setEditing] = useState<number | null>(null);
   const [draft, setDraft] = useState("");
+  // each note is folded to one line until you open it
+  const [shown, setShown] = useState<Set<number>>(new Set());
+  const toggle = (nid: number) => setShown((s) => { const next = new Set(s); if (next.has(nid)) next.delete(nid); else next.add(nid); return next; });
+  const allOpen = notes.length > 0 && notes.every((n) => shown.has(n.id));
   useEffect(() => setNotes(initial), [initial]);
   const reload = async () => {
     try { const c = await api.get<any>(`/characters/${id}`); setNotes(c.dmNoteItems ?? []); } catch (e) { toast((e as Error).message); }
@@ -604,12 +608,17 @@ function DmSecretNotes({ id, initial, name }: { id: number; initial: any[]; name
             <button className="primary" disabled={!text.trim()} onClick={add}>+ Add note</button>
           </div>
           {notes.length === 0 && <p className="muted">No notes yet. Add one secret, plot hook or reminder at a time.</p>}
+          {notes.length > 1 && <div className="row" style={{ marginBottom: 6 }}><span className="grow" /><button className="small" onClick={() => setShown(allOpen ? new Set() : new Set(notes.map((n) => n.id)))}>{allOpen ? "Close all" : "Open all"}</button></div>}
           {notes.map((n) => (
             <div key={n.id} style={{ borderLeft: `3px solid ${n.pinned ? "var(--gold)" : "#8a6fb0"}`, padding: "4px 0 6px 10px", marginBottom: 8 }}>
-              <div className="row">
-                {n.pinned && <span className="pill warn">📌 pinned</span>}
-                <span className="muted" style={{ fontSize: 12 }}>{n.createdAt}{n.updatedAt !== n.createdAt ? ` · edited ${n.updatedAt}` : ""}</span>
-                <span className="right" />
+              <div className="row" style={{ alignItems: "center" }}>
+                <button type="button" className="link grow dm-note-toggle" aria-expanded={shown.has(n.id) || editing === n.id} onClick={() => toggle(n.id)}>
+                  <span aria-hidden="true">{shown.has(n.id) || editing === n.id ? "▾" : "▸"}</span>{" "}
+                  {n.pinned && <span className="pill warn">📌</span>}{" "}
+                  {shown.has(n.id) || editing === n.id
+                    ? <span className="muted" style={{ fontSize: 12 }}>{n.createdAt}{n.updatedAt !== n.createdAt ? ` · edited ${n.updatedAt}` : ""}</span>
+                    : <span className="dm-note-preview">{String(n.text).split("\n")[0]}</span>}
+                </button>
                 <button className="small" title={n.pinned ? "Unpin" : "Pin to the top"} onClick={() => act(() => api.patch(`/character-dm-notes/${n.id}`, { pinned: !n.pinned }))}>{n.pinned ? "Unpin" : "📌 Pin"}</button>
                 {editing !== n.id && <button className="small" onClick={() => { setEditing(n.id); setDraft(n.text); }}>✎ Edit</button>}
                 <button className="small danger" title="Delete note" onClick={() => remove(n)}>✕</button>
@@ -622,7 +631,7 @@ function DmSecretNotes({ id, initial, name }: { id: number; initial: any[]; name
                     <button className="small" onClick={() => setEditing(null)}>Cancel</button>
                   </div>
                 </>
-              ) : <div style={{ whiteSpace: "pre-wrap" }}>{n.text}</div>}
+              ) : shown.has(n.id) ? <div style={{ whiteSpace: "pre-wrap" }}>{n.text}</div> : null}
             </div>
           ))}
           <p className="muted" style={{ fontSize: 12, marginBottom: 0 }}>The AI assistant uses these when you ask for hooks, NPCs or encounters (pinned notes first), but they never appear in PDFs, exports or anything players see.</p>
