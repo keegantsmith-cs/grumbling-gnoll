@@ -77,7 +77,7 @@ function SessionView({ campaign, sid, back }: { campaign: Campaign; sid: number;
           <Markdown text={data.recap.playerRecap} />
           {data.recap.dmNotes && <details><summary>🔒 Your DM notes</summary><Markdown text={data.recap.dmNotes} /></details>}
         </div>
-      ) : campaign.isDM ? <p className="muted">No recap for this evening. You can write one in Settings → Session recaps.</p> : null}
+      ) : campaign.isDM ? <p className="muted">No recap for this evening. You can write one on the 🧙 AI Assistant tab → Session recaps.</p> : null}
 
       {data.fights.length > 0 && (
         <div className="card">
