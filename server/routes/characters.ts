@@ -9,7 +9,7 @@ import { PDFDocument, PDFCheckBox, PDFTextField, PDFDropdown } from "pdf-lib";
 import { discordAlertDM } from "../discord.ts";
 import { characterSheetPdf } from "../sheetpdf.ts";
 import { journalDigest } from "../journal.ts";
-import { classSummary, derive, diffCharacter, normalizeCharacter, type CharacterData, type RulesVersion } from "../../shared/character.ts";
+import { classSummary, derive, diffCharacter, normalizeCharacter, type CharacterData, type RulesVersion, itemMatchKey, keepItemPlay } from "../../shared/character.ts";
 import { longRest, restorePlay, shortRest, snapshotPlay, type PlayState } from "../../shared/rest.ts";
 import { pushSheetToTokens } from "../sheetsync.ts";
 
@@ -279,6 +279,23 @@ characterRoutes.patch("/characters/:id/play", (req, res) => {
   if (b.exhaustion !== undefined) data.exhaustion = Math.max(0, Math.min(6, Math.round(Number(b.exhaustion)) || 0));
   if (b.hitDiceUsed && typeof b.hitDiceUsed === "object") data.hitDiceUsed = normalizeCharacter({ ...data, hitDiceUsed: b.hitDiceUsed }).hitDiceUsed;
   if (typeof b.notes === "string") data.notes = b.notes.slice(0, 50000);
+  // Coins, and how many of an item / worn / attuned, change at the table. Only items already on the sheet can be changed
+  // this way (adding, removing or renaming items still goes through the DM).
+  if (b.currency && typeof b.currency === "object") {
+    for (const k of ["cp", "sp", "ep", "gp", "pp"] as const) if (b.currency[k] !== undefined) data.currency[k] = Math.max(0, Math.min(10_000_000, Math.round(Number(b.currency[k])) || 0));
+  }
+  if (Array.isArray(b.items)) {
+    for (const p of b.items.slice(0, 200)) {
+      const key = itemMatchKey(String(p?.name ?? ""));
+      if (!key) continue;
+      const hint = Number(p.index);
+      const it = Number.isInteger(hint) && data.inventory[hint] && itemMatchKey(data.inventory[hint].name) === key ? data.inventory[hint] : data.inventory.find((x) => itemMatchKey(x.name) === key);
+      if (!it) continue;
+      if (p.qty !== undefined) it.qty = Math.max(0, Math.min(9999, Math.round(Number(p.qty)) || 0));
+      if (p.equipped !== undefined) it.equipped = !!p.equipped;
+      if (p.attuned !== undefined) it.attuned = !!p.attuned;
+    }
+  }
   if (typeof b.fullBodyUrl === "string") {
     const u = b.fullBodyUrl.trim();
     if (u && !/^\/uploads\/[\w.-]+$/.test(u)) throw new HttpError(400, "That picture link isn't valid");
@@ -755,6 +772,10 @@ characterRoutes.post("/changes/:changeId/approve", (req, res) => {
     data.exhaustion = cur.exhaustion;
     data.hitDiceUsed = cur.hitDiceUsed;
     for (const r of data.resources) { const was = cur.resources.find((x) => x.id === r.id); if (was) r.used = Math.min(r.max, was.used); }
+    // coins and item counts / worn / attuned changed at the table
+    const kept = keepItemPlay(data, cur);
+    data.currency = kept.currency;
+    data.inventory = kept.inventory;
   }
   run("UPDATE characters SET data = ?, name = ?, status = 'approved', updated_at = datetime('now') WHERE id = ?", JSON.stringify(data), data.name, ch.character_id);
   run("UPDATE character_changes SET status = 'approved', dm_comment = ?, ai_fix_applied = ?, reviewed_at = datetime('now') WHERE id = ?", String(req.body?.comment ?? "").slice(0, 2000), useAiFix ? 1 : 0, ch.id);

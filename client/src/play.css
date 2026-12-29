@@ -63,3 +63,11 @@
 @media (max-width: 700px) { .play-hp { top: -16px; padding-top: 24px; } }
 .play-vitals-card .play-hp-custom { max-width: 420px; }
 .play-vitals-card .play-hp-custom input { flex: 1; width: auto; min-width: 0; }
+
+/* Play view: equipment */
+.play-coins { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.play-coins .coin input { width: 72px; }
+.play-item .play-row-actions { flex-wrap: wrap; gap: 8px; align-items: center; }
+.play-qty { min-width: 26px; text-align: center; font-weight: 700; }
+.play-item-desc { margin-top: 4px; padding: 6px 8px; background: var(--panel-2); border-radius: 8px; }
+.play-item.dim b { opacity: 0.6; }

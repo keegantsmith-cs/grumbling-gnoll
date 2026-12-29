@@ -7,7 +7,7 @@ import { api, downloadFile } from "../api";
 import { go, useLoad, useStatus } from "../hooks";
 import {
   ABILITIES, ABILITY_NAMES, CLASSES, SKILLS, classInfo, classSummary, derive, fieldLabel, fmtMod, mod, normalizeCharacter,
-  type Ability, type CharacterData, type ClassLevel, type RulesVersion,
+  type Ability, type CharacterData, type ClassLevel, type RulesVersion, itemMatchKey,
 } from "../../../shared/character";
 import { ALIGNMENTS, EXTRA_CLASSES, backgroundsFor, speciesFor, subclassesFor } from "../../../shared/options";
 import { StatusPill } from "./Home";
@@ -164,7 +164,7 @@ export function CharacterPage({ id, roll, onDone, changed, nav }: { id: number; 
         <button type="button" role="tab" aria-selected={view === "edit"} onClick={() => setView("edit")}>✎ Edit</button>
       </div>
       {view === "play" && (
-        <PlayView id={id} d={d} dv={dv} live={normalizeCharacter(c.data).resources} canEdit={canEdit} play={play} roll={r} dirty={dirty} toast={toast}
+        <PlayView id={id} d={d} dv={dv} live={normalizeCharacter(c.data).resources} liveItems={normalizeCharacter(c.data).inventory} onEdit={() => setView("edit")} canEdit={canEdit} play={play} roll={r} dirty={dirty} toast={toast}
           onData={(server) => setD((cur) => (cur ? mergePlay(cur, normalizeCharacter(server)) : cur))} />
       )}
       {view === "edit" && <>
@@ -286,7 +286,7 @@ export function CharacterPage({ id, roll, onDone, changed, nav }: { id: number; 
             <FullBody url={d.fullBodyUrl} canEdit={canEdit} characterId={id} name={d.name} onChange={(fullBodyUrl) => play({ fullBodyUrl }, { fullBodyUrl })} />
             <AttacksEditor d={d} dv={dv} upd={upd} roll={r} canEdit={canEdit} />
             <SpellsEditor d={d} dv={dv} upd={upd} play={play} />
-            <InventoryEditor d={d} dv={dv} upd={upd} dmItems={c.isDM && c.campaignId ? { characterId: id, notes: c.itemDmNotes ?? {} } : undefined} />
+            <InventoryEditor d={d} dv={dv} upd={upd} play={play} liveItems={normalizeCharacter(c.data).inventory} dmItems={c.isDM && c.campaignId ? { characterId: id, notes: c.itemDmNotes ?? {} } : undefined} />
             <div className="card">
               <h3>Features & traits</h3>
               <textarea rows={6} value={d.features} onChange={(e) => upd({ features: e.target.value })} placeholder="Class features, racial traits, feats..." />
@@ -530,7 +530,9 @@ function SpellsEditor({ d, dv, upd, play }: { d: CharacterData; dv: ReturnType<t
 type ItemDmNotes = Record<string, { name: string; text: string; updatedAt: string }>;
 const itemKey = (name: string) => String(name ?? "").trim().toLowerCase().replace(/\s+/g, " ").slice(0, 120);
 
-function InventoryEditor({ d, dv, upd, dmItems }: { d: CharacterData; dv: ReturnType<typeof derive>; upd: (p: Partial<CharacterData>) => void;
+function InventoryEditor({ d, dv, upd, play, liveItems, dmItems }: { d: CharacterData; dv: ReturnType<typeof derive>; upd: (p: Partial<CharacterData>) => void;
+  /** coins, and the count / worn / attuned of items already on the approved sheet, save straight away (no approval) */
+  play: (patch: Record<string, unknown>, local: Partial<CharacterData>) => void; liveItems: CharacterData["inventory"];
   /** only for the campaign's DM: secret notes on items, kept off the sheet the player reads */
   dmItems?: { characterId: number; notes: ItemDmNotes } }) {
   const { toast } = useStatus();
@@ -560,6 +562,13 @@ function InventoryEditor({ d, dv, upd, dmItems }: { d: CharacterData; dv: Return
     upd({ inventory });
   };
   const set = (i: number, patch: object) => upd({ inventory: d.inventory.map((it, j) => (j === i ? { ...it, ...patch } : it)) });
+  const onLive = (name: string) => !!name.trim() && liveItems.some((x) => itemMatchKey(x.name) === itemMatchKey(name));
+  /** quantity / worn / attuned: instant for items already on the sheet, part of the edit for new ones */
+  const setQuick = (i: number, patch: { qty?: number; equipped?: boolean; attuned?: boolean }) => {
+    const it = d.inventory[i];
+    if (!onLive(it.name)) return set(i, patch);
+    play({ items: [{ index: i, name: it.name, ...patch }] }, { inventory: d.inventory.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
+  };
   const attuned = d.inventory.filter((i) => i.attuned).length;
   // each item's details (short note + full description) fold open under it
   const [openItems, setOpenItems] = useState<Set<number>>(new Set());
@@ -570,7 +579,7 @@ function InventoryEditor({ d, dv, upd, dmItems }: { d: CharacterData; dv: Return
       <h3>Equipment</h3>
       <div className="row" style={{ marginBottom: 6 }}>
         {(["cp", "sp", "ep", "gp", "pp"] as const).map((k) => (
-          <label key={k} className="coin">{k.toUpperCase()}<input type="number" value={d.currency[k]} onChange={(e) => upd({ currency: { ...d.currency, [k]: Number(e.target.value) } })} /></label>
+          <label key={k} className="coin">{k.toUpperCase()}<input type="number" min={0} value={d.currency[k]} onChange={(e) => { const currency = { ...d.currency, [k]: Math.max(0, Number(e.target.value) || 0) }; play({ currency: { [k]: currency[k] } }, { currency }); }} /></label>
         ))}
       </div>
       {d.inventory.some((it) => it.description?.trim() || it.notes?.trim()) && d.inventory.length > 1 && (
@@ -581,12 +590,12 @@ function InventoryEditor({ d, dv, upd, dmItems }: { d: CharacterData; dv: Return
         <div className="row" style={{ marginBottom: 4 }}>
           <button type="button" className={`small item-toggle${it.description?.trim() ? " has-desc" : ""}`} aria-expanded={openItems.has(i)} aria-label={`${openItems.has(i) ? "Hide" : "Show"} description of ${it.name || "item"}`}
             title={it.description?.trim() ? "Description" : "Add a description"} onClick={() => toggleItem(i)}>{openItems.has(i) ? "▾" : "▸"}{it.description?.trim() ? " 📜" : ""}{dmNotes[itemKey(it.name)] ? " 🔒" : ""}</button>
-          <input type="number" value={it.qty} aria-label="Quantity" title="Quantity" style={{ width: 52 }} onChange={(e) => set(i, { qty: Number(e.target.value) })} />
+          <input type="number" min={0} value={it.qty} aria-label="Quantity" title="Quantity" style={{ width: 52 }} onChange={(e) => setQuick(i, { qty: Math.max(0, Number(e.target.value) || 0) })} />
           <SrdInput className="grow" value={it.name} placeholder="Item" types={["equipment", "magic"]} onChange={(v) => set(i, { name: v })} onPick={(e) => pickItem(i, e)} />
           <SrdInfo type="equipment" name={it.name} own={it.description} />
           <span className="item-flags">
-          <label className="inline" title="Equipped" style={{ marginRight: 4 }}><input type="checkbox" checked={it.equipped} onChange={(e) => set(i, { equipped: e.target.checked })} />Worn</label>
-          <label className="inline" title="Attuned" style={{ marginRight: 4 }}><input type="checkbox" checked={it.attuned} onChange={(e) => set(i, { attuned: e.target.checked })} />Attuned</label>
+          <label className="inline" title="Equipped" style={{ marginRight: 4 }}><input type="checkbox" checked={it.equipped} onChange={(e) => setQuick(i, { equipped: e.target.checked })} />Worn</label>
+          <label className="inline" title="Attuned" style={{ marginRight: 4 }}><input type="checkbox" checked={it.attuned} onChange={(e) => setQuick(i, { attuned: e.target.checked })} />Attuned</label>
           <button type="button" className="small danger" title="Remove item" aria-label={`Remove ${it.name || "item"}`} onClick={() => { upd({ inventory: d.inventory.filter((_, j) => j !== i) }); setOpenItems(new Set()); }}>✕</button>
           </span>
         </div>

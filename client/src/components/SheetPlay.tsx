@@ -1,3 +1,4 @@
+import { keepItemPlay } from "../../../shared/character";
 // The "in play" parts of a character sheet: rest buttons, conditions and exhaustion, limited-use features.
 // Everything here saves straight away (like HP does) and never needs DM approval, except the list of features itself.
 import { useEffect, useRef, useState } from "react";
@@ -34,6 +35,8 @@ export function mergePlay(d: CharacterData, s: CharacterData): CharacterData {
     exhaustion: s.exhaustion,
     conditions: s.conditions,
     resources: d.resources.map((r) => { const live = s.resources.find((x) => x.id === r.id); return live ? { ...r, used: Math.min(r.max, live.used) } : r; }),
+    // coins and item counts / worn / attuned
+    ...(({ currency, inventory }) => ({ currency, inventory }))(keepItemPlay(d, s)),
   };
 }
 

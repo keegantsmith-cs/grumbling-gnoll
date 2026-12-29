@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import "../play.css";
 import { api } from "../api";
-import { ABILITIES, ABILITY_NAMES, SKILLS, fmtMod, type CharacterData, type Derived, type Resource } from "../../../shared/character";
+import { ABILITIES, ABILITY_NAMES, SKILLS, fmtMod, itemMatchKey, type CharacterData, type Derived, type Resource } from "../../../shared/character";
 import { COMBAT_ACTIONS } from "../../../shared/srd-reference";
 import { hitDiceLeft } from "../../../shared/rest";
 import { ConditionsCard, Pips, RestBar, type PlayFn } from "./SheetPlay";
@@ -43,9 +43,13 @@ const timing = (s: SpellData | null): "action" | "bonus" | "reaction" | "long" =
   return t.includes("bonus") ? "bonus" : t.includes("reaction") ? "reaction" : /minute|hour/.test(t) ? "long" : "action";
 };
 
-export function PlayView({ id, d, dv, live, canEdit, play, roll, onData, toast, dirty }: {
+export function PlayView({ id, d, dv, live, liveItems = [], canEdit, play, roll, onData, toast, dirty, onEdit }: {
   id: number; d: CharacterData; dv: Derived; live: Resource[]; canEdit: boolean; play: PlayFn; roll: Roll;
   onData: (server: CharacterData) => void; toast: (m: string) => void; dirty: boolean;
+  /** the approved sheet's items: only these can be changed from here */
+  liveItems?: CharacterData["inventory"];
+  /** open the Edit view (to add, remove or rename items) */
+  onEdit?: () => void;
 }) {
   const [showAll, setShowAll] = useState(false);
   const spellNames = useMemo(() => d.spells.filter((s) => s.name).map((s) => s.name), [d.spells]);
@@ -144,6 +148,17 @@ export function PlayView({ id, d, dv, live, canEdit, play, roll, onData, toast, 
       {empty && <p className="muted" style={{ margin: 0 }}>{empty}</p>}
     </div>
   );
+
+  // ---- equipment: coins, counts, worn and attuned save straight away ----
+  const [openItem, setOpenItem] = useState<Set<number>>(new Set());
+  const onSheet = (n: string) => !!n.trim() && liveItems.some((x) => itemMatchKey(x.name) === itemMatchKey(n));
+  const setItem = (i: number, patch: { qty?: number; equipped?: boolean; attuned?: boolean }) => {
+    const it = d.inventory[i];
+    play({ items: [{ index: i, name: it.name, ...patch }] }, { inventory: d.inventory.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
+  };
+  const setCoin = (k: keyof CharacterData["currency"], v: number) => { const currency = { ...d.currency, [k]: Math.max(0, Math.round(v) || 0) }; play({ currency: { [k]: currency[k] } }, { currency }); };
+  const items = d.inventory.map((it, i) => ({ it, i })).filter(({ it }) => it.name.trim());
+  const attunedCount = d.inventory.filter((x) => x.attuned).length;
 
   const hasSpells = spells.length > 0 || slotLevels.length > 0 || dv.pact.count > 0;
   const dice = hitDiceLeft(d);
@@ -252,6 +267,56 @@ export function PlayView({ id, d, dv, live, canEdit, play, roll, onData, toast, 
       ))}
 
       {otherFeatures.length > 0 && section("Features with uses", "Tap a circle when you use one. A rest brings the right ones back.", otherFeatures.map(featureRow))}
+
+      <details className="card play-card play-equipment" open={items.length > 0 && items.length <= 8}>
+        <summary><b>🎒 Equipment</b> <span className="muted" style={{ fontSize: 13 }}>{items.length} item{items.length === 1 ? "" : "s"} · {d.currency.gp} gp</span></summary>
+        <div className="play-coins" role="group" aria-label="Coins">
+          {(["cp", "sp", "ep", "gp", "pp"] as const).map((k) => (
+            <label key={k} className="coin">{k.toUpperCase()}<input type="number" min={0} inputMode="numeric" disabled={!canEdit} value={d.currency[k]} onChange={(e) => setCoin(k, Number(e.target.value))} /></label>
+          ))}
+        </div>
+        {items.length === 0 && <p className="muted" style={{ margin: "6px 0" }}>No items yet.</p>}
+        {items.map(({ it, i }) => {
+          const live = onSheet(it.name);
+          const open = openItem.has(i);
+          const hasMore = !!(it.description?.trim() || it.notes?.trim());
+          return (
+            <div key={i} className={`play-row play-item${it.qty <= 0 ? " dim" : ""}`}>
+              <div className="play-row-main">
+                <div className="row" style={{ gap: 4, flexWrap: "nowrap", alignItems: "center" }}>
+                  {hasMore && <button type="button" className="small item-toggle" aria-expanded={open} aria-label={`${open ? "Hide" : "Show"} details of ${it.name}`} onClick={() => setOpenItem((s) => { const n = new Set(s); if (n.has(i)) n.delete(i); else n.add(i); return n; })}>{open ? "▾" : "▸"}</button>}
+                  <b>{it.name}</b> <SrdInfo type="equipment" name={it.name} own={it.description} />
+                </div>
+                {!open && it.notes?.trim() && <div className="muted" style={{ fontSize: 12 }}>{it.notes}</div>}
+                {open && (
+                  <div className="play-item-desc">
+                    {it.notes?.trim() && <div className="muted" style={{ fontSize: 12 }}>{it.notes}</div>}
+                    {it.description?.trim() && <div style={{ whiteSpace: "pre-wrap", fontSize: 14 }}>{it.description}</div>}
+                  </div>
+                )}
+              </div>
+              <div className="play-row-actions">
+                {live ? (
+                  <>
+                    <span className="row" style={{ gap: 4, flexWrap: "nowrap" }} role="group" aria-label={`How many ${it.name}`}>
+                      <button type="button" className="small" disabled={!canEdit || it.qty <= 0} onClick={() => setItem(i, { qty: it.qty - 1 })} aria-label={`Use one ${it.name}`} title="Use one / one fewer">−</button>
+                      <span className="play-qty">{it.qty}</span>
+                      <button type="button" className="small" disabled={!canEdit} onClick={() => setItem(i, { qty: it.qty + 1 })} aria-label={`One more ${it.name}`}>+</button>
+                    </span>
+                    <label className="inline" style={{ margin: 0 }}><input type="checkbox" disabled={!canEdit} checked={it.equipped} onChange={(e) => setItem(i, { equipped: e.target.checked })} />Worn</label>
+                    <label className="inline" style={{ margin: 0 }}><input type="checkbox" disabled={!canEdit} checked={it.attuned} onChange={(e) => setItem(i, { attuned: e.target.checked })} />Attuned</label>
+                  </>
+                ) : <span className="muted" style={{ fontSize: 12 }}>{it.qty > 1 ? `${it.qty} · ` : ""}waiting for DM approval</span>}
+              </div>
+            </div>
+          );
+        })}
+        {attunedCount > 3 && <div className="error">More than 3 attuned items. 5e allows 3.</div>}
+        <div className="row" style={{ marginTop: 6, gap: 8, alignItems: "center" }}>
+          {canEdit && onEdit && <button type="button" className="small" onClick={onEdit}>✎ Add, remove or rename items</button>}
+          <span className="muted" style={{ fontSize: 12 }}>Coins, counts, worn and attuned save right away.{canEdit && onEdit ? " New items and descriptions are added in Edit." : ""}</span>
+        </div>
+      </details>
 
       <details className="card play-card">
         <summary><b>Saving throws &amp; skills</b></summary>

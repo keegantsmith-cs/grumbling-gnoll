@@ -500,8 +500,28 @@ export function classSummary(c: CharacterData) {
 /** A readable list of what changed between two versions, for the DM approval screen. */
 /** The same sheet without values that change every session (HP, slots, uses, conditions...), so they never look like edits. */
 function withoutPlay(c: CharacterData): unknown {
-  const { deathSaves: _d, spellSlotsUsed: _s, pactSlotsUsed: _p, conditions: _c, exhaustion: _e, hitDiceUsed: _h, inspiration: _i, ...rest } = c;
-  return { ...rest, hp: { max: c.hp.max }, resources: (c.resources ?? []).map(({ used: _u, ...r }) => r) };
+  const { deathSaves: _d, spellSlotsUsed: _s, pactSlotsUsed: _p, conditions: _c, exhaustion: _e, hitDiceUsed: _h, inspiration: _i, currency: _m, ...rest } = c;
+  return {
+    ...rest, hp: { max: c.hp.max }, resources: (c.resources ?? []).map(({ used: _u, ...r }) => r),
+    // how many of an item, and whether it's worn or attuned, change at the table (like HP)
+    inventory: (c.inventory ?? []).map(({ qty: _q, equipped: _w, attuned: _a, ...it }) => it),
+  };
+}
+
+/** An item's name for matching (capitals and extra spaces don't matter). */
+export const itemMatchKey = (name: string) => String(name ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+
+/** Copy the at-the-table item values (coins; each item's quantity, worn and attuned) from one copy of a sheet onto another, matching items by name. */
+export function keepItemPlay(target: CharacterData, from: CharacterData): CharacterData {
+  const used = new Set<number>();
+  const inventory = target.inventory.map((it) => {
+    const j = from.inventory.findIndex((x, k) => !used.has(k) && itemMatchKey(x.name) === itemMatchKey(it.name) && !!it.name.trim());
+    if (j < 0) return it;
+    used.add(j);
+    const was = from.inventory[j];
+    return { ...it, qty: was.qty, equipped: was.equipped, attuned: was.attuned };
+  });
+  return { ...target, currency: { ...from.currency }, inventory };
 }
 
 export function diffCharacter(beforeSheet: CharacterData | null, afterSheet: CharacterData): string[] {
