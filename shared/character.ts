@@ -108,7 +108,10 @@ export interface InventoryItem {
   weight: number;
   equipped: boolean;
   attuned: boolean;
+  /** one short line, e.g. "rare, requires attunement" or "1d8 slashing · versatile" */
   notes: string;
+  /** the full description: what it does, charges, homebrew rules, how it looks */
+  description?: string;
 }
 
 export interface CharacterData {
@@ -219,7 +222,7 @@ export function normalizeCharacter(raw: unknown, fallbackRules: RulesVersion = "
     hitDiceUsed: cleanHitDiceUsed(d.hitDiceUsed),
     attacks: Array.isArray(d.attacks) ? d.attacks : [],
     spells: Array.isArray(d.spells) ? d.spells : [],
-    inventory: Array.isArray(d.inventory) ? d.inventory : [],
+    inventory: Array.isArray(d.inventory) ? d.inventory.map((it: any) => ({ ...it, notes: String(it?.notes ?? ""), description: String(it?.description ?? "") })) : [],
     saveProficiencies: Array.isArray(d.saveProficiencies) ? d.saveProficiencies : base.saveProficiencies,
     skillProficiencies: Array.isArray(d.skillProficiencies) ? d.skillProficiencies : [],
     skillExpertise: Array.isArray(d.skillExpertise) ? d.skillExpertise : [],

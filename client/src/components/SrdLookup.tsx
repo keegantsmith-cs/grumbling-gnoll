@@ -92,7 +92,7 @@ export function spellSummary(s: SrdEntry) {
 }
 
 /** "ⓘ" button: shows the campaign's own entry, else the SRD text, else lets you add the details. */
-export function SrdInfo({ type, name }: { type: SrdType; name: string }) {
+export function SrdInfo({ type, name, own }: { type: SrdType; name: string; /** the description written on the sheet (homebrew items) */ own?: string }) {
   const campaignId = useContext(LookupCampaign);
   const [entry, setEntry] = useState<SrdEntry | null | "none">(null);
   const [custom, setCustom] = useState<any | null>(null);
@@ -124,6 +124,12 @@ export function SrdInfo({ type, name }: { type: SrdType; name: string }) {
         <div onClick={() => setOpen(false)} style={{ position: "fixed", inset: 0, background: "#000a", zIndex: 160, display: "grid", placeItems: "center", padding: 16 }}>
           <div className="card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 640, width: "100%", maxHeight: "88vh", overflow: "auto", marginBottom: 0 }}>
             <div className="row"><h2 className="grow" style={{ margin: 0 }}>{custom?.name ?? (entry && entry !== "none" ? entry.name : name)}</h2><button className="small" onClick={() => setOpen(false)}>✕</button></div>
+            {own?.trim() && (
+              <div className="own-desc">
+                <p className="muted" style={{ fontSize: 12, margin: "6px 0 2px" }}>📜 On this character's sheet</p>
+                <div style={{ whiteSpace: "pre-wrap" }}>{own.trim()}</div>
+              </div>
+            )}
             {custom && (
               <>
                 <p className="muted" style={{ fontSize: 12 }}>From your campaign's Compendium{custom.status === "draft" ? " · draft waiting for the DM" : ""} · {custom.source}</p>
@@ -137,7 +143,8 @@ export function SrdInfo({ type, name }: { type: SrdType; name: string }) {
                 <p className="muted" style={{ fontSize: 11, marginBottom: 0 }}>Text from the System Reference Document 5.1 by Wizards of the Coast LLC, CC-BY-4.0.</p>
               </>
             )}
-            {!custom && entry === "none" && (
+            {!custom && entry === "none" && own?.trim() && <p className="muted" style={{ fontSize: 12, marginBottom: 0 }}>Not in the free rules or your Compendium, so the sheet's own description is all there is.</p>}
+            {!custom && entry === "none" && !own?.trim() && (
               campaignId
                 ? <AddDetails campaignId={campaignId} kind={kind} name={name.trim()} onSaved={(c) => setCustom(c)} />
                 : <p className="muted">"{name}" isn't in the free SRD. Open this character inside a campaign to add its details to the campaign's Compendium.</p>

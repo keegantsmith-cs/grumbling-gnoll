@@ -545,6 +545,10 @@ function InventoryEditor({ d, dv, upd }: { d: CharacterData; dv: ReturnType<type
   };
   const set = (i: number, patch: object) => upd({ inventory: d.inventory.map((it, j) => (j === i ? { ...it, ...patch } : it)) });
   const attuned = d.inventory.filter((i) => i.attuned).length;
+  // each item's details (short note + full description) fold open under it
+  const [openItems, setOpenItems] = useState<Set<number>>(new Set());
+  const toggleItem = (i: number) => setOpenItems((s) => { const n = new Set(s); if (n.has(i)) n.delete(i); else n.add(i); return n; });
+  const allOpen = d.inventory.length > 0 && d.inventory.every((_, i) => openItems.has(i));
   return (
     <div className="card">
       <h3>Equipment</h3>
@@ -553,16 +557,31 @@ function InventoryEditor({ d, dv, upd }: { d: CharacterData; dv: ReturnType<type
           <label key={k} className="coin">{k.toUpperCase()}<input type="number" value={d.currency[k]} onChange={(e) => upd({ currency: { ...d.currency, [k]: Number(e.target.value) } })} /></label>
         ))}
       </div>
+      {d.inventory.some((it) => it.description?.trim() || it.notes?.trim()) && d.inventory.length > 1 && (
+        <div className="row" style={{ marginBottom: 4 }}><span className="grow" /><button type="button" className="small" onClick={() => setOpenItems(allOpen ? new Set() : new Set(d.inventory.map((_, i) => i)))}>{allOpen ? "Close all descriptions" : "Open all descriptions"}</button></div>
+      )}
       {d.inventory.map((it, i) => (
-        <div key={i} className="row" style={{ marginBottom: 4 }}>
+        <div key={i} className="item-entry">
+        <div className="row" style={{ marginBottom: 4 }}>
+          <button type="button" className={`small item-toggle${it.description?.trim() ? " has-desc" : ""}`} aria-expanded={openItems.has(i)} aria-label={`${openItems.has(i) ? "Hide" : "Show"} description of ${it.name || "item"}`}
+            title={it.description?.trim() ? "Description" : "Add a description"} onClick={() => toggleItem(i)}>{openItems.has(i) ? "▾" : "▸"}{it.description?.trim() ? " 📜" : ""}</button>
           <input type="number" value={it.qty} aria-label="Quantity" title="Quantity" style={{ width: 52 }} onChange={(e) => set(i, { qty: Number(e.target.value) })} />
           <SrdInput className="grow" value={it.name} placeholder="Item" types={["equipment", "magic"]} onChange={(v) => set(i, { name: v })} onPick={(e) => pickItem(i, e)} />
-          <SrdInfo type="equipment" name={it.name} />
+          <SrdInfo type="equipment" name={it.name} own={it.description} />
           <span className="item-flags">
           <label className="inline" title="Equipped" style={{ marginRight: 4 }}><input type="checkbox" checked={it.equipped} onChange={(e) => set(i, { equipped: e.target.checked })} />Worn</label>
           <label className="inline" title="Attuned" style={{ marginRight: 4 }}><input type="checkbox" checked={it.attuned} onChange={(e) => set(i, { attuned: e.target.checked })} />Attuned</label>
-          <button type="button" className="small danger" title="Remove item" aria-label={`Remove ${it.name || "item"}`} onClick={() => upd({ inventory: d.inventory.filter((_, j) => j !== i) })}>✕</button>
+          <button type="button" className="small danger" title="Remove item" aria-label={`Remove ${it.name || "item"}`} onClick={() => { upd({ inventory: d.inventory.filter((_, j) => j !== i) }); setOpenItems(new Set()); }}>✕</button>
           </span>
+        </div>
+        {!openItems.has(i) && it.notes?.trim() && <div className="muted item-summary">{it.notes}</div>}
+        {openItems.has(i) && (
+          <div className="item-details">
+            <label>Short note<input value={it.notes ?? ""} maxLength={200} onChange={(e) => set(i, { notes: e.target.value })} placeholder="e.g. +1, rare, requires attunement · 3 charges" /></label>
+            <label>Description<textarea rows={4} value={it.description ?? ""} maxLength={4000} onChange={(e) => set(i, { description: e.target.value })}
+              placeholder="What it does, charges and how they come back, any homebrew rules, how it looks and where it came from…" /></label>
+          </div>
+        )}
         </div>
       ))}
       {attuned > 3 && <div className="error">More than 3 attuned items. 5e allows 3.</div>}
