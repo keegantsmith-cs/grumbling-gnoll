@@ -144,7 +144,7 @@ export function Tonight({ campaign, changed, live }: { campaign: Campaign; chang
 
         <div className="card">
           <b>💰 Recent treasure</b>
-          {!data.loot.length && <p className="muted">Nothing handed out yet. Use the 💰 Loot tab.</p>}
+          {!data.loot.length && <p className="muted">Nothing handed out yet. Use 🧝 Party → 💰 Loot.</p>}
           {data.loot.map((l, i) => <div key={i} className="dash-item">{l.characterName}: {l.gp ? `${l.gp} gp` : ""}{l.gp && l.items.length ? " and " : ""}{l.items.join(", ")} <span className="muted">· {l.createdAt.slice(0, 10)}{l.note ? ` · ${l.note}` : ""}</span></div>)}
         </div>
       </div>

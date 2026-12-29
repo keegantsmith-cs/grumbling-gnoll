@@ -96,16 +96,27 @@ function PlayerGuide({ dm }: { dm: boolean }) {
 }
 
 function DMGuide({ id }: { id: number }) {
-  const to = (tab: string) => <a href={`#/c/${id}/${tab}`} onClick={(e) => { e.preventDefault(); go(`c/${id}/${tab}`); }}>{tab === "approvals" ? "Approvals" : tab === "maps" ? "Maps" : tab === "settings" ? "Settings" : tab}</a>;
+  const to = (tab: string) => <a href={`#/c/${id}/${tab}`} onClick={(e) => { e.preventDefault(); go(`c/${id}/${tab}`); }}>{tab === "approvals" ? "🧝 Party → Approvals" : tab === "maps" ? "📚 Prep → Maps" : tab === "settings" ? "⚙️ Settings" : tab}</a>;
   return (
     <>
       <p className="muted">One page. Do the <b>Before</b> steps a day or two ahead, and open the table half an hour early.</p>
 
       <section className="card">
+        <h2>Where things are</h2>
+        <ul>
+          <li><b>🎲 Table</b> and <b>🧭 Tonight</b>: game night.</li>
+          <li><b>🧝 Party</b>: Characters, Approvals, Companions and Loot.</li>
+          <li><b>📚 Prep</b>: Adventures, Maps, Handouts and Ambience.</li>
+          <li><b>📖 Compendium</b> (and Convert editions), <b>🧙 AI Assistant</b>, and <b>🕰️ History</b> (with the Notice board).</li>
+          <li><b>⚙️</b> on the right is Settings; <b>❓</b> is this guide.</li>
+        </ul>
+      </section>
+
+      <section className="card">
         <h2>Before the session</h2>
         <ol>
           <li><b>Players are in.</b> On the Home page, under <b>Invite players</b>, send each player an invite. Ask them to make their character before game night.</li>
-          <li><b>Approve characters</b> in the {to("approvals")} tab. Send one back with a note if something looks off.</li>
+          <li><b>Approve characters</b> in {to("approvals")}. Send one back with a note if something looks off.</li>
           <li><b>Pick a map.</b> In {to("maps")}, upload an image or press <b>🎲 Random dungeon/cave</b>, then press <b>Show to players</b>. Turn on <b>Fog of war</b> if you want to reveal it bit by bit.</li>
           <li><b>Set the date.</b> In {to("settings")}, set your next session so Discord reminders go out (optional).</li>
           <li><b>Download a backup</b> (Account → Backups) so nothing is ever lost.</li>
@@ -129,7 +140,7 @@ function DMGuide({ id }: { id: number }) {
         <h2>After the fight and after the session</h2>
         <ol>
           <li>In <b>📊 Stats</b> press <b>End encounter</b> to close the numbers, then <b>📣 Share with players</b> if you want them to see damage and knockouts. Then press <b>End combat</b> in the Initiative tab to clear the turn order.</li>
-          <li>Write a <b>session recap</b> (🧙 AI Assistant tab → Session recaps). The AI writes a "previously on…" for players and private notes for you. Read it before sharing.</li>
+          <li>Write a <b>session recap</b> (🧙 AI Assistant → Session recaps). The AI writes a "previously on…" for players and private notes for you. Read it before sharing.</li>
           <li>Download a backup again. Nightly backups also happen on their own.</li>
         </ol>
       </section>

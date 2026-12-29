@@ -755,7 +755,7 @@ export const sizeToCells = (s: string) => SIZE_CELLS[String(s).toLowerCase()] ??
 /** Places N tokens for a monster on the active map (and optionally rolls them into initiative). */
 export function addMonsterTokens(campaignId: number, userId: number, m: MonsterDrop): number {
   const c = one("SELECT active_map_id, initiative FROM campaigns WHERE id = ?", campaignId)!;
-  if (!c.active_map_id) throw new Error("Show a map on the table first (Maps tab → Show to players).");
+  if (!c.active_map_id) throw new Error("Show a map on the table first (📚 Prep → Maps → Show to players).");
   const map = one("SELECT * FROM maps WHERE id = ?", c.active_map_id)!;
   const count = Math.max(1, Math.min(20, Math.round(m.count) || 1));
   const onMap = one("SELECT COUNT(*) AS n FROM tokens WHERE map_id = ?", map.id)!.n as number;

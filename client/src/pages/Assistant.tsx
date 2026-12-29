@@ -47,7 +47,7 @@ export function Assistant({ campaign }: { campaign: Campaign }) {
   return (
     <div>
       <h1>🧙 DM's AI assistant</h1>
-      <p className="muted">Only you can see this until you choose to share something. The AI knows your campaign notes (Settings tab), the rules version ({campaign.rulesVersion}), and the party's approved characters.</p>
+      <p className="muted">Only you can see this until you choose to share something. The AI knows your campaign notes (⚙️ Settings), the rules version ({campaign.rulesVersion}), and the party's approved characters.</p>
       <form className="card" onSubmit={ask}>
         <h2 id="ai-kind" style={{ marginTop: 0 }}>What do you need?</h2>
         <div className="row" role="group" aria-labelledby="ai-kind" style={{ marginBottom: 12 }}>

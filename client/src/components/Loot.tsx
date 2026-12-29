@@ -42,7 +42,7 @@ export function LootTab({ campaign, changed }: { campaign: Campaign; changed: { 
       <h2>💰 Loot & gold</h2>
       <p className="muted" style={{ marginTop: 0 }}>Hand out treasure and it lands on the character sheets right away. Each player sees only their own character's treasure; you see everyone's.</p>
 
-      {!party.length && <div className="notice">No approved characters yet. Approve some in the ✅ Approvals tab first.</div>}
+      {!party.length && <div className="notice">No approved characters yet. Approve some in the 🧝 Party → ✅ Approvals first.</div>}
 
       <div className="card">
         <b>Found treasure</b>

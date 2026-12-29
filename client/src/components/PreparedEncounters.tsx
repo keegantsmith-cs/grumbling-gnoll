@@ -72,7 +72,7 @@ export function PreparedEncounters({ campaign, live, compact = false }: { campai
                   <button className="primary" disabled={busy || !hasMap} onClick={() => start(e)}>{busy ? "Starting…" : `⚔️ Put ${total} on the map`}</button>
                   <button onClick={() => setStarting(null)}>Cancel</button>
                 </div>
-                {!hasMap && <p className="muted" style={{ fontSize: 12, margin: "4px 0 0" }}>Show a map on the table first (🗺️ Maps → Show to players).</p>}
+                {!hasMap && <p className="muted" style={{ fontSize: 12, margin: "4px 0 0" }}>Show a map on the table first (📚 Prep → 🗺️ Maps → Show to players).</p>}
               </div>
             ) : (
               <div className="row" style={{ gap: 6, marginTop: 4 }}>

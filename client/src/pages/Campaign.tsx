@@ -70,22 +70,44 @@ export function CampaignPage({ id, tab, sub }: { id: number; tab: string; sub?: 
   if (!campaign) return <div className="page muted">Loading...</div>;
 
   const dm = campaign.isDM;
-  const tabs: [string, string, number?][] = [
-    ["table", "🎲 Table"],
-    ...(dm ? ([["tonight", "🧭 Tonight"]] as [string, string][]) : []),
-    ["characters", "🧝 Characters"],
-    // a player's companions each get their own tab, e.g. "🗡️ Pulverizer"
-    ...(!dm ? (companions.data ?? []).map((c) => [`companion-${c.id}`, `${c.icon} ${c.name}`] as [string, string]) : []),
-    ...(dm ? ([["approvals", "✅ Approvals", approvals.data?.length ?? 0]] as [string, string, number][]) : []),
-    ...(dm ? ([["maps", "🗺️ Maps"], ["adventures", "📚 Adventures"]] as [string, string][]) : []),
-    ...(dm ? ([["ambience", "🎵 Ambience"], ["handouts", "📜 Handouts"], ["loot", "💰 Loot"]] as [string, string][]) : []),
-    ["notices", "📌 Notice board"],
-    ["compendium", "📖 Compendium"],
-    ["history", "🕰️ History"],
-    ...(dm ? ([["companions", "🧞 Companions"], ["assistant", "🧙 AI Assistant"], ["convert", "🔄 Convert editions"]] as [string, string][]) : []),
-    ["settings", dm ? "⚙️ Settings" : "ℹ️ About"],
-    ["help", "❓ How to play"],
-  ];
+  // The tabs are grouped by what you're doing; each group's own tabs sit on a small second row. Web addresses
+  // stay the same (#/c/<id>/<tab>), so old links keep working.
+  type Sub = { key: string; label: string; count?: number };
+  type Group = { key: string; label: string; subs: Sub[] };
+  const groups: Group[] = (dm ? [
+    { key: "table", label: "🎲 Table", subs: [{ key: "table", label: "🎲 Table" }] },
+    { key: "tonight", label: "🧭 Tonight", subs: [{ key: "tonight", label: "🧭 Tonight" }] },
+    { key: "party", label: "🧝 Party", subs: [
+      { key: "characters", label: "🧝 Characters" }, { key: "approvals", label: "✅ Approvals", count: approvals.data?.length ?? 0 },
+      { key: "companions", label: "🧞 Companions" }, { key: "loot", label: "💰 Loot" },
+    ] },
+    { key: "prep", label: "📚 Prep", subs: [
+      { key: "adventures", label: "📚 Adventures" }, { key: "maps", label: "🗺️ Maps" }, { key: "handouts", label: "📜 Handouts" }, { key: "ambience", label: "🎵 Ambience" },
+    ] },
+    { key: "compendium", label: "📖 Compendium", subs: [{ key: "compendium", label: "📖 Compendium" }, { key: "convert", label: "🔄 Convert editions" }] },
+    { key: "assistant", label: "🧙 AI Assistant", subs: [{ key: "assistant", label: "🧙 AI Assistant" }] },
+    { key: "history", label: "🕰️ History", subs: [{ key: "history", label: "🕰️ History" }, { key: "notices", label: "📌 Notice board" }] },
+  ] : [
+    { key: "table", label: "🎲 Table", subs: [{ key: "table", label: "🎲 Table" }] },
+    // a player's companions (e.g. "🗡️ Pulverizer") sit with their characters
+    { key: "party", label: "🧝 Characters", subs: [
+      { key: "characters", label: "🧝 Characters" },
+      ...(companions.data ?? []).map((c) => ({ key: `companion-${c.id}`, label: `${c.icon} ${c.name}` })),
+    ] },
+    { key: "notices", label: "📌 Notice board", subs: [{ key: "notices", label: "📌 Notice board" }] },
+    { key: "compendium", label: "📖 Compendium", subs: [{ key: "compendium", label: "📖 Compendium" }] },
+    { key: "history", label: "🕰️ History", subs: [{ key: "history", label: "🕰️ History" }] },
+  ]);
+  const current = groups.find((g) => g.subs.some((s) => s.key === tab));
+  const lastKey = `gnoll.tab.${id}`;
+  if (current && current.subs.length > 1) { try { const m = JSON.parse(localStorage.getItem(lastKey) ?? "{}"); if (m[current.key] !== tab) localStorage.setItem(lastKey, JSON.stringify({ ...m, [current.key]: tab })); } catch { /* private window */ } }
+  /** a group opens on the tab you last used in it */
+  const openGroup = (g: Group) => {
+    let to = g.subs[0].key;
+    try { const m = JSON.parse(localStorage.getItem(lastKey) ?? "{}"); if (g.subs.some((s) => s.key === m[g.key])) to = m[g.key]; } catch { /* use the first */ }
+    go(`c/${id}/${to}`);
+  };
+  const labelParts = (label: string) => [label.split(" ")[0], label.slice(label.indexOf(" ") + 1)] as const;
 
   return (
     <>
@@ -99,19 +121,37 @@ export function CampaignPage({ id, tab, sub }: { id: number; tab: string; sub?: 
         <span className="brand" style={{ alignSelf: "center", marginRight: 12, whiteSpace: "nowrap" }}>{campaign.name}</span>
         <span className="tabs-break" aria-hidden="true" />
         <div className="tab-scroll" ref={tabStrip}>
-        {tabs.map(([k, label, count]) => (
-          <button key={k} className={tab === k ? "active" : ""} aria-current={tab === k ? "page" : undefined} onClick={() => go(`c/${id}/${k}`)}>
-            <span className="tab-icon" aria-hidden="true">{label.split(" ")[0]} </span>{label.slice(label.indexOf(" ") + 1)}
-            {!!count && <span className="badge">{count}</span>}
-          </button>
-        ))}
+        {groups.map((g) => {
+          const [icon, text] = labelParts(g.label);
+          const count = g.subs.reduce((n, sub) => n + (sub.count ?? 0), 0);
+          const on = current?.key === g.key;
+          return (
+            <button key={g.key} className={on ? "active" : ""} aria-current={on && g.subs.length === 1 ? "page" : undefined} onClick={() => openGroup(g)}>
+              <span className="tab-icon" aria-hidden="true">{icon} </span>{text}
+              {!!count && <span className="badge">{count}</span>}
+            </button>
+          );
+        })}
         </div>
+        <span className="tab-tools">
+          <button className={`tab-tool${tab === "settings" ? " active" : ""}`} aria-current={tab === "settings" ? "page" : undefined} onClick={() => go(`c/${id}/settings`)} title={dm ? "Settings" : "About this campaign"} aria-label={dm ? "Settings" : "About this campaign"}>{dm ? "⚙️" : "ℹ️"}</button>
+          <button className={`tab-tool${tab === "help" ? " active" : ""}`} aria-current={tab === "help" ? "page" : undefined} onClick={() => go(`c/${id}/help`)} title="How to play" aria-label="How to play">❓</button>
+        </span>
         <AmbienceControl />
         <span className="voice-slot"><VoiceButton campaign={campaign} /></span>
         <span style={{ marginLeft: 12, alignSelf: "center", whiteSpace: "nowrap" }} className="muted online-badge" title={live.presence.map((p) => p.name).join(", ")}>
           {live.connected ? `🟢 ${live.presence.length} online` : "🔴 reconnecting..."}
         </span>
       </div>
+      {current && current.subs.length > 1 && (
+        <div className="subtabs" role="group" aria-label={labelParts(current.label)[1]}>
+          {current.subs.map((sub) => (
+            <button key={sub.key} className={tab === sub.key ? "active" : ""} aria-current={tab === sub.key ? "page" : undefined} onClick={() => go(`c/${id}/${sub.key}`)}>
+              {sub.label}{!!sub.count && <span className="badge">{sub.count}</span>}
+            </button>
+          ))}
+        </div>
+      )}
       <SceneCardOverlay live={live} />
       <MugLayer live={live} me={status.user?.id ?? 0} />
       <BreakBanner live={live} />

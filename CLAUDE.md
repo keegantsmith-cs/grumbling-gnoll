@@ -21,6 +21,7 @@ A private D&D 5e virtual tabletop for one DM (the owner, non-technical) and ~10 
 - `deploy/`: `setup.sh` (new server), `update.sh` (pull + build + restart), `harden.sh` (one safety step at a time: updates, fail2ban, service sandbox drop-in, Caddy headers from `Caddyfile.template`, file permissions, ssh; each undoable, see `docs/server-safety.md`).
 - `server/discord.ts`: outgoing webhooks only (rolls, turns, shares, reminders, DM alerts) + session reminder scheduler.
 - `server/routes/srd.ts` + `srd/srd-5.1.json`: bundled SRD 5.1 (CC-BY-4.0, see `srd/NOTICE.md`; rebuild with `scripts/build-srd.mjs`). `srd/srd-rules.json` (SRD 5.1 + 5.2 classes, subclasses, species, backgrounds, feats; `findRule()` / `GET /srd/rules/:kind/:name`) feeds the ⓘ `RuleInfo` buttons; anything else (e.g. PHB subclasses) falls back to a campaign Compendium note, never shipped text.
+- Tabs are grouped in `client/src/pages/Campaign.tsx` (`groups`: Table, Tonight, Party, Prep, Compendium, AI Assistant, History; Settings/help are icons); each group's tabs show on a second row (`.subtabs`), routes are unchanged.
 - `client/src/pages/`: one file per tab (Table, CharacterSheet, Approvals, Maps, Adventures, Compendium, Assistant, Converter, Settings...).
 - `client/src/components/`: shared UI (Chat, DiceTray, Rings, EncounterBuilder, MonsterDrop, SrdLookup, Markdown...).
 

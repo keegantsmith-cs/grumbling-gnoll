@@ -314,7 +314,7 @@ campaignRoutes.post("/campaigns/:id/encounters/:eid/start", (req, res) => {
 function placeEncounter(id: number, userId: number, monsters: EncMonster[], b: Record<string, any>) {
   if (!monsters.length) throw new HttpError(400, "Add some monsters first");
   const map = one("SELECT m.* FROM campaigns c JOIN maps m ON m.id = c.active_map_id WHERE c.id = ?", id);
-  if (!map) throw new HttpError(400, "Show a map on the table first (Maps tab → Show to players).");
+  if (!map) throw new HttpError(400, "Show a map on the table first (📚 Prep → Maps → Show to players).");
   const g = map.grid_size || 70;
   let y = b.y != null ? Number(b.y) : map.height / 2 - ((monsters.length - 1) * g * 1.5) / 2;
   let added = 0;
@@ -364,7 +364,7 @@ campaignRoutes.post("/campaigns/:id/table/npcs", async (req, res) => {
   const { id } = campaignAccess(req, true);
   if (!aiEnabled()) throw new HttpError(400, "AI isn't set up on this server yet");
   const map = one("SELECT m.* FROM campaigns c JOIN maps m ON m.id = c.active_map_id WHERE c.id = ?", id);
-  if (!map) throw new HttpError(400, "Show a map on the table first (Maps tab → Show to players).");
+  if (!map) throw new HttpError(400, "Show a map on the table first (📚 Prep → Maps → Show to players).");
   const b = req.body ?? {};
   const count = Math.max(1, Math.min(6, Math.round(Number(b.count) || 1)));
   // Tell the AI about the place: map name, its key, and any markers near the click
