@@ -11,6 +11,7 @@ import { BreakControl } from "../components/Break";
 import { SceneCards } from "../components/SceneCard";
 import { CallRollButton } from "../components/Suspense";
 import { MonsterReference } from "../components/MonsterReference";
+import { PreparedEncounters } from "../components/PreparedEncounters";
 
 interface Dash {
   plan: string; notes: string; nextSessionAt: string | null; sessionNote: string; mapName: string | null; inFight: boolean;
@@ -113,9 +114,8 @@ export function Tonight({ campaign, changed, live }: { campaign: Campaign; chang
         </div>
 
         <div className="card">
-          <b>⚔️ Upcoming encounters</b>
-          {data.encounters.mapIdeas.length === 0 && data.encounters.saved.length === 0 && <p className="muted">None yet. Build one in the table's encounter builder, or enrich a map to get ideas.</p>}
-          {data.encounters.saved.map((e) => <div key={`s${e.id}`} className="dash-item"><b>{e.name}</b><div className="muted">{e.monsters}</div>{e.notes && <div className="muted">{e.notes}</div>}</div>)}
+          <b>⚔️ Prepared encounters</b>
+          <PreparedEncounters campaign={campaign} live={live} />
           {data.encounters.mapIdeas.length > 0 && <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>Ideas for this map</div>}
           {data.encounters.mapIdeas.map((e, i) => <div key={`m${i}`} className="dash-item"><b>{e.name}</b> <span className="muted">(area {e.area})</span><div className="muted">{e.monsters}</div>{e.tactics && <div className="muted">{e.tactics}</div>}</div>)}
         </div>

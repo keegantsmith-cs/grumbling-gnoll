@@ -33,10 +33,18 @@ aiRoutes.get("/campaigns/:id/ai/history", (req, res) => {
   const { id } = campaignAccess(req, true);
   res.json(
     all(
-      "SELECT id, kind, prompt, output, created_at AS createdAt FROM ai_history WHERE campaign_id = ? AND kind LIKE 'assist:%' ORDER BY id DESC LIMIT 50",
+      "SELECT id, kind, prompt, output, created_at AS createdAt FROM ai_history WHERE campaign_id = ? AND kind LIKE 'assist:%' AND hidden_at IS NULL ORDER BY id DESC LIMIT 50",
       id,
     ).map((r) => ({ ...r, kind: r.kind.replace("assist:", "") })),
   );
+});
+
+/** Remove an earlier answer from the DM's list. The cost record stays, so the monthly AI limit and spend stay right. */
+aiRoutes.delete("/campaigns/:id/ai/history/:hid", (req, res) => {
+  const { id } = campaignAccess(req, true);
+  const r = run("UPDATE ai_history SET hidden_at = datetime('now') WHERE id = ? AND campaign_id = ? AND kind LIKE 'assist:%' AND hidden_at IS NULL", Number(req.params.hid), id);
+  if (!r.changes) throw new HttpError(404, "Not found");
+  res.json({ ok: true });
 });
 
 aiRoutes.get("/campaigns/:id/ai/usage", (req, res) => {

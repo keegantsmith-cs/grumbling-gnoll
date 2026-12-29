@@ -770,3 +770,13 @@ button.big { font-size: 18px; padding: 10px 22px; min-height: 44px; }
 @media (max-width: 600px) { .companion-msg { max-width: 95%; } .companion-log { max-height: 55vh; } }
 .companion-note { border-top: 1px solid var(--line); padding: 6px 0; }
 .companion-note textarea, .companion-notes > textarea { width: 100%; }
+
+/* Prepared encounters (Tonight page and the Table's Initiative tab) */
+.prepared-enc { border-top: 1px solid var(--line); padding: 8px 0; }
+.prepared-enc:first-child { border-top: 0; }
+.prepared-start { background: var(--panel-2); border-radius: 8px; padding: 8px; margin-top: 6px; }
+.prepared-modal { position: fixed; inset: 0; z-index: 60; background: #000a; overflow: auto; padding: 16px; }
+.prepared.compact .prepared-enc { padding: 6px 0; }
+.pill.good { border-color: #6aa05a; color: #9fd08c; }
+.earlier-summary { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+.init-prepared { margin-top: 8px; } .init-prepared summary { cursor: pointer; padding: 4px 0; }

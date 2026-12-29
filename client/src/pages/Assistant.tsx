@@ -71,7 +71,11 @@ export function Assistant({ campaign }: { campaign: Campaign }) {
           <h2>Earlier answers</h2>
           {history.data.map((h) => (
             <details key={h.id} className="card">
-              <summary><b>{kindLabel(h.kind)}</b> · {h.prompt || "(surprise)"} <span className="muted">· {h.createdAt}</span></summary>
+              <summary className="earlier-summary">
+                <span className="grow"><b>{kindLabel(h.kind)}</b> · {h.prompt || "(surprise)"} <span className="muted">· {h.createdAt}</span></span>
+                <button type="button" className="small" aria-label="Delete this answer" title="Remove it from this list"
+                  onClick={(ev) => { ev.preventDefault(); if (!confirm("Delete this answer from your list?")) return; api.del(`/campaigns/${campaign.id}/ai/history/${h.id}`).then(() => { history.reload(); toast("Answer deleted"); }, (e: Error) => toast(e.message)); }}>🗑</button>
+              </summary>
               <ResultCard r={{ kind: h.kind, text: h.output, prompt: h.prompt }} campaign={campaign} toast={toast} plain />
             </details>
           ))}

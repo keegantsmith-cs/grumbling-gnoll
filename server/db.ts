@@ -570,3 +570,6 @@ CREATE TABLE IF NOT EXISTS companion_notes (
 );
 CREATE INDEX IF NOT EXISTS idx_companion_notes ON companion_notes(companion_id);
 `);
+// Prepared encounters: when the DM last started one (shown on the list); hidden AI answers (the cost record is kept)
+addColumn("encounters", "last_started_at", "TEXT");
+addColumn("ai_history", "hidden_at", "TEXT");

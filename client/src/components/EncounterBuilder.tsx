@@ -14,13 +14,20 @@ const DIFF_COLOR: Record<string, string> = {
 };
 
 /** Build an encounter, see how hard it is for this party, save it, and put it on the map. */
-export function EncounterBuilder({ campaign, at, onPlaced, close, initialRows }: { campaign: Campaign; at?: { x: number; y: number }; onPlaced?: () => void; close: () => void; initialRows?: Row[] }) {
+export function EncounterBuilder({ campaign, at, onPlaced, close, initialRows, edit, prepOnly }: {
+  campaign: Campaign; at?: { x: number; y: number }; onPlaced?: () => void; close: () => void; initialRows?: Row[];
+  /** open a saved encounter straight away */
+  edit?: { id: number; name: string; monsters: Row[]; notes: string };
+  /** preparing ahead (e.g. from the Tonight page): saving is the main button and there's no "put on the map" */
+  prepOnly?: boolean;
+}) {
   const { toast } = useStatus();
   const chars = useLoad<any[]>(`/characters?campaignId=${campaign.id}`);
   const saved = useLoad<any[]>(`/campaigns/${campaign.id}/encounters`);
-  const [rows, setRows] = useState<Row[]>(initialRows ?? []);
-  const [name, setName] = useState("");
-  const [editingId, setEditingId] = useState<number | null>(null);
+  const [rows, setRows] = useState<Row[]>(edit?.monsters ?? initialRows ?? []);
+  const [name, setName] = useState(edit?.name ?? "");
+  const [notes, setNotes] = useState(edit?.notes ?? "");
+  const [editingId, setEditingId] = useState<number | null>(edit?.id ?? null);
   const [excluded, setExcluded] = useState<Set<number>>(new Set());
   const [extra, setExtra] = useState({ count: 0, level: 1 });
   const [q, setQ] = useState("");
@@ -59,11 +66,12 @@ export function EncounterBuilder({ campaign, at, onPlaced, close, initialRows }:
   const setCount = (i: number, n: number) => setRows(n <= 0 ? rows.filter((_, j) => j !== i) : rows.map((r, j) => (j === i ? { ...r, count: Math.min(20, n) } : r)));
 
   async function save() {
-    const body = { name: name || "Encounter", monsters: rows };
+    const body = { name: name || "Encounter", monsters: rows, notes };
     if (editingId) await api.put(`/campaigns/${campaign.id}/encounters/${editingId}`, body);
     else setEditingId((await api.post(`/campaigns/${campaign.id}/encounters`, body)).id);
     saved.reload();
-    toast("Encounter saved");
+    toast(prepOnly ? "Encounter saved. Start it from Prepared encounters when the party is ready." : "Encounter saved");
+    if (prepOnly) close();
   }
   async function place() {
     setBusy(true);
@@ -151,7 +159,7 @@ export function EncounterBuilder({ campaign, at, onPlaced, close, initialRows }:
         </p>
       </div>
 
-      <div className="row" style={{ marginTop: 8 }}>
+      {!prepOnly && <div className="row" style={{ marginTop: 8 }}>
         <label>Initiative
           <select value={opts.initiative} onChange={(e) => setOpts({ ...opts, initiative: e.target.value })} style={{ width: "auto" }}>
             <option value="each">Roll for each</option><option value="group">One roll per group</option><option value="none">Don't add</option>
@@ -160,14 +168,16 @@ export function EncounterBuilder({ campaign, at, onPlaced, close, initialRows }:
         <label className="inline"><input type="checkbox" checked={opts.hidden} onChange={(e) => setOpts({ ...opts, hidden: e.target.checked })} /> Hidden</label>
         <label className="inline"><input type="checkbox" checked={opts.rollHp} onChange={(e) => setOpts({ ...opts, rollHp: e.target.checked })} /> Roll HP</label>
         <button className="primary right" disabled={!rows.length || busy} onClick={place}>{busy ? "Placing..." : `Put ${rows.reduce((s, r) => s + r.count, 0) || ""} on the map`}</button>
-      </div>
+      </div>}
 
       <hr />
       <div className="row">
-        <input className="grow" value={name} onChange={(e) => setName(e.target.value)} placeholder="Name to save it, e.g. 'Goblin ambush'" />
-        <button disabled={!rows.length} onClick={save}>{editingId ? "Save changes" : "Save for later"}</button>
-        {editingId && <button onClick={() => { setEditingId(null); setName(""); setRows([]); }}>New</button>}
+        <input className="grow" value={name} onChange={(e) => setName(e.target.value)} placeholder="Name to save it, e.g. 'Goblin ambush'" aria-label="Encounter name" />
+        <button className={prepOnly ? "primary" : ""} disabled={!rows.length} onClick={save}>{editingId ? "Save changes" : "Save for later"}</button>
+        {editingId && <button onClick={() => { setEditingId(null); setName(""); setNotes(""); setRows([]); }}>New</button>}
       </div>
+      <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={2000} style={{ marginTop: 6 }} aria-label="Encounter notes"
+        placeholder="Your notes (only you see them): where they hide, tactics, what they carry, when they flee…" />
       {(saved.data?.length ?? 0) > 0 && (
         <div style={{ marginTop: 8 }}>
           <b style={{ fontSize: 13 }}>Saved encounters</b>
@@ -177,7 +187,7 @@ export function EncounterBuilder({ campaign, at, onPlaced, close, initialRows }:
               <div key={e.id} className="row" style={{ marginTop: 4 }}>
                 <span className="grow">{e.name} <span className="muted" style={{ fontSize: 12 }}>{e.monsters.map((m: Row) => `${m.count}× ${m.name}`).join(", ")}</span></span>
                 <span className="pill" style={{ borderColor: DIFF_COLOR[r.difficulty], color: DIFF_COLOR[r.difficulty] }}>{r.difficulty}</span>
-                <button className="small" onClick={() => { setRows(e.monsters); setName(e.name); setEditingId(e.id); }}>Open</button>
+                <button className="small" onClick={() => { setRows(e.monsters); setName(e.name); setNotes(e.notes ?? ""); setEditingId(e.id); }}>Open</button>
                 <button className="small danger" onClick={() => confirm(`Delete "${e.name}"?`) && api.del(`/campaigns/${campaign.id}/encounters/${e.id}`).then(saved.reload)}>✕</button>
               </div>
             );

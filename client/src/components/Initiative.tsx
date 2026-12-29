@@ -1,3 +1,4 @@
+import { PreparedEncounters } from "./PreparedEncounters";
 import { useState } from "react";
 import type { CampaignSocket, Token } from "../socket";
 import type { Campaign } from "../pages/Campaign";
@@ -40,6 +41,12 @@ export function InitiativePanel({ campaign, live }: { campaign: Campaign; live: 
         })}
       </ul>
       {entries.length === 0 && <p className="muted">No one in the turn order yet. {dm ? "Monsters you add to the map join automatically; add anyone else below." : "Roll for your character below when the DM calls for initiative."}</p>}
+      {dm && (
+        <details className="init-prepared" open={entries.length === 0}>
+          <summary><b>⚔️ Prepared encounters</b> <span className="muted" style={{ fontSize: 12 }}>start one in a tap</span></summary>
+          <PreparedEncounters campaign={campaign} live={live} compact />
+        </details>
+      )}
       <hr />
       <h3 style={{ marginBottom: 6 }}>{dm ? "Add to the turn order" : "Join the turn order"}</h3>
       <form onSubmit={(e) => {

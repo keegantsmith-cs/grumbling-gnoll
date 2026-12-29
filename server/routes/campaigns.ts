@@ -264,7 +264,7 @@ const cleanMonsters = (list: unknown): EncMonster[] => (Array.isArray(list) ? li
   name: String(m.name ?? "?").slice(0, 80), cr: String(m.cr ?? "0").slice(0, 8), count: Math.max(1, Math.min(20, Math.round(Number(m.count) || 1))),
   entryId: m.entryId ? Number(m.entryId) : undefined, srdName: m.srdName ? String(m.srdName).slice(0, 80) : undefined,
 }));
-const encOut = (e: any) => ({ id: e.id, name: e.name, monsters: JSON.parse(e.monsters), notes: e.notes, createdAt: e.created_at });
+const encOut = (e: any) => ({ id: e.id, name: e.name, monsters: JSON.parse(e.monsters), notes: e.notes, createdAt: e.created_at, lastStartedAt: e.last_started_at ?? null });
 
 campaignRoutes.get("/campaigns/:id/encounters", (req, res) => {
   const { id } = campaignAccess(req, true);
@@ -273,24 +273,45 @@ campaignRoutes.get("/campaigns/:id/encounters", (req, res) => {
 campaignRoutes.post("/campaigns/:id/encounters", (req, res) => {
   const { id } = campaignAccess(req, true);
   const r = run("INSERT INTO encounters (campaign_id, name, monsters, notes) VALUES (?,?,?,?)", id, String(req.body?.name || "Encounter").slice(0, 100), JSON.stringify(cleanMonsters(req.body?.monsters)), String(req.body?.notes ?? "").slice(0, 2000));
+  notify(id, "encounters");
   res.json({ id: Number(r.lastInsertRowid) });
 });
 campaignRoutes.put("/campaigns/:id/encounters/:eid", (req, res) => {
   const { id } = campaignAccess(req, true);
-  run("UPDATE encounters SET name = ?, monsters = ?, notes = ? WHERE id = ? AND campaign_id = ?", String(req.body?.name || "Encounter").slice(0, 100), JSON.stringify(cleanMonsters(req.body?.monsters)), String(req.body?.notes ?? "").slice(0, 2000), Number(req.params.eid), id);
+  const old = one("SELECT notes FROM encounters WHERE id = ? AND campaign_id = ?", Number(req.params.eid), id);
+  if (!old) throw new HttpError(404, "Not found");
+  // notes are kept when an older screen saves without them
+  const notes = req.body?.notes === undefined ? old.notes : String(req.body.notes).slice(0, 2000);
+  run("UPDATE encounters SET name = ?, monsters = ?, notes = ? WHERE id = ? AND campaign_id = ?", String(req.body?.name || "Encounter").slice(0, 100), JSON.stringify(cleanMonsters(req.body?.monsters)), notes, Number(req.params.eid), id);
+  notify(id, "encounters");
   res.json({ ok: true });
 });
 campaignRoutes.delete("/campaigns/:id/encounters/:eid", (req, res) => {
   const { id } = campaignAccess(req, true);
   run("DELETE FROM encounters WHERE id = ? AND campaign_id = ?", Number(req.params.eid), id);
+  notify(id, "encounters");
   res.json({ ok: true });
 });
 
 /** Put a whole encounter on the map in one go (each monster group in its own row). */
 campaignRoutes.post("/campaigns/:id/encounters/place", (req, res) => {
   const { id } = campaignAccess(req, true);
+  res.json({ added: placeEncounter(id, req.user!.id, cleanMonsters(req.body?.monsters), req.body ?? {}) });
+});
+
+/** Start a prepared encounter: its monsters go on the map and (unless told otherwise) into the turn order. */
+campaignRoutes.post("/campaigns/:id/encounters/:eid/start", (req, res) => {
+  const { id } = campaignAccess(req, true);
+  const e = one("SELECT * FROM encounters WHERE id = ? AND campaign_id = ?", Number(req.params.eid), id);
+  if (!e) throw new HttpError(404, "Not found");
   const b = req.body ?? {};
-  const monsters = cleanMonsters(b.monsters);
+  const added = placeEncounter(id, req.user!.id, cleanMonsters(parseJSON(e.monsters, [])), { hidden: !!b.hidden, rollHp: !!b.rollHp, initiative: ["each", "group", "none"].includes(b.initiative) ? b.initiative : "each" });
+  run("UPDATE encounters SET last_started_at = datetime('now') WHERE id = ?", e.id);
+  notify(id, "encounters");
+  res.json({ added });
+});
+
+function placeEncounter(id: number, userId: number, monsters: EncMonster[], b: Record<string, any>) {
   if (!monsters.length) throw new HttpError(400, "Add some monsters first");
   const map = one("SELECT m.* FROM campaigns c JOIN maps m ON m.id = c.active_map_id WHERE c.id = ?", id);
   if (!map) throw new HttpError(400, "Show a map on the table first (Maps tab → Show to players).");
@@ -305,15 +326,15 @@ campaignRoutes.post("/campaigns/:id/encounters/place", (req, res) => {
     } else if (em.srdName) m = srdMonster(em.srdName) as Record<string, any> | null;
     m ??= { name: em.name, hit_points: 10, size: "Medium", dex: 10 };
     const size = sizeToCells(m.size);
-    added += addMonsterTokens(id, req.user!.id, {
+    added += addMonsterTokens(id, userId, {
       name: em.name, count: em.count, hitPoints: Number(m.hit_points) || averageHp(m.hit_dice, 10), hitDice: m.hit_dice, rollHp: !!b.rollHp,
       size, hidden: !!b.hidden, initiative: b.initiative ?? "each", dexMod: Math.floor(((Number(m.dex) || 10) - 10) / 2),
       x: b.x != null ? Number(b.x) : undefined, y, meta: monsterMeta(m), combat: monsterCombatData(m),
     });
     y += g * Math.max(1, size) + g * 0.5;
   }
-  res.json({ added });
-});
+  return added;
+}
 
 // ---------- condense campaign notes ----------
 campaignRoutes.post("/campaigns/:id/notes/condense", async (req, res) => {
