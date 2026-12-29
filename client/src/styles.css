@@ -806,3 +806,8 @@ button.link.dm-note-toggle:hover .dm-note-preview { color: var(--gold); }
 .subtabs button { flex: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 8px 12px; color: var(--muted); font-size: 14px; white-space: nowrap; }
 .subtabs button.active { color: var(--gold); border-bottom-color: var(--gold); }
 .subtabs button:hover, .tabs .tab-tool:hover { color: var(--text); }
+/* the DM's secret note on an item (only the DM sees it) */
+.item-dm-note { border: 1px dashed #8a6fb0; background: #221a2a; border-radius: 8px; padding: 8px; margin-top: 4px; }
+.item-dm-note textarea { width: 100%; }
+.item-dm-orphans { margin: 4px 0 8px; font-size: 13px; }
+.item-dm-orphans summary { cursor: pointer; }

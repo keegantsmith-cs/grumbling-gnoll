@@ -356,8 +356,14 @@ for (const r of db.prepare("SELECT character_id, notes FROM character_dm_notes W
 
 /** All of a character's DM-only notes as one block of text (pinned first), for the DM's AI. */
 export function dmNotesText(characterId: number): string {
-  return (db.prepare("SELECT text FROM character_dm_note_items WHERE character_id = ? ORDER BY pinned DESC, id").all(characterId) as { text: string }[])
-    .map((n) => n.text.trim()).filter(Boolean).join("\n");
+  const notes = (db.prepare("SELECT text FROM character_dm_note_items WHERE character_id = ? ORDER BY pinned DESC, id").all(characterId) as { text: string }[])
+    .map((n) => n.text.trim()).filter(Boolean);
+  // the DM's secrets about this hero's items (the table is made further down, on first start; it may not exist yet here)
+  try {
+    for (const n of db.prepare("SELECT item_name, text FROM character_item_dm_notes WHERE character_id = ? ORDER BY item_name").all(characterId) as { item_name: string; text: string }[])
+      if (n.text.trim()) notes.push(`About their item "${n.item_name}": ${n.text.trim()}`);
+  } catch { /* no item notes yet */ }
+  return notes.join("\n");
 }
 
 addColumn("character_suggestions", "edited_at", "TEXT");
@@ -573,3 +579,17 @@ CREATE INDEX IF NOT EXISTS idx_companion_notes ON companion_notes(companion_id);
 // Prepared encounters: when the DM last started one (shown on the list); hidden AI answers (the cost record is kept)
 addColumn("encounters", "last_started_at", "TEXT");
 addColumn("ai_history", "hidden_at", "TEXT");
+
+// DM-only notes on a character's items (kept off the sheet, which the player can read); matched by item name
+db.exec(`
+CREATE TABLE IF NOT EXISTS character_item_dm_notes (
+  id INTEGER PRIMARY KEY,
+  character_id INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+  item_key TEXT NOT NULL,       -- the item's name, lower case and trimmed
+  item_name TEXT NOT NULL,      -- the name as written, for display
+  text TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (character_id, item_key)
+);
+`);
+export const itemKey = (name: string) => String(name ?? "").trim().toLowerCase().replace(/\s+/g, " ").slice(0, 120);

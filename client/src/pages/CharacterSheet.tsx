@@ -286,7 +286,7 @@ export function CharacterPage({ id, roll, onDone, changed, nav }: { id: number; 
             <FullBody url={d.fullBodyUrl} canEdit={canEdit} characterId={id} name={d.name} onChange={(fullBodyUrl) => play({ fullBodyUrl }, { fullBodyUrl })} />
             <AttacksEditor d={d} dv={dv} upd={upd} roll={r} canEdit={canEdit} />
             <SpellsEditor d={d} dv={dv} upd={upd} play={play} />
-            <InventoryEditor d={d} dv={dv} upd={upd} />
+            <InventoryEditor d={d} dv={dv} upd={upd} dmItems={c.isDM && c.campaignId ? { characterId: id, notes: c.itemDmNotes ?? {} } : undefined} />
             <div className="card">
               <h3>Features & traits</h3>
               <textarea rows={6} value={d.features} onChange={(e) => upd({ features: e.target.value })} placeholder="Class features, racial traits, feats..." />
@@ -527,8 +527,24 @@ function SpellsEditor({ d, dv, upd, play }: { d: CharacterData; dv: ReturnType<t
   );
 }
 
-function InventoryEditor({ d, dv, upd }: { d: CharacterData; dv: ReturnType<typeof derive>; upd: (p: Partial<CharacterData>) => void }) {
+type ItemDmNotes = Record<string, { name: string; text: string; updatedAt: string }>;
+const itemKey = (name: string) => String(name ?? "").trim().toLowerCase().replace(/\s+/g, " ").slice(0, 120);
+
+function InventoryEditor({ d, dv, upd, dmItems }: { d: CharacterData; dv: ReturnType<typeof derive>; upd: (p: Partial<CharacterData>) => void;
+  /** only for the campaign's DM: secret notes on items, kept off the sheet the player reads */
+  dmItems?: { characterId: number; notes: ItemDmNotes } }) {
   const { toast } = useStatus();
+  const [dmNotes, setDmNotes] = useState<ItemDmNotes>(dmItems?.notes ?? {});
+  useEffect(() => setDmNotes(dmItems?.notes ?? {}), [dmItems?.notes]);
+  const saveDmNote = async (name: string, text: string) => {
+    try {
+      await api.put(`/characters/${dmItems!.characterId}/item-dm-notes`, { item: name, text });
+      setDmNotes((n) => { const next = { ...n }; if (text.trim()) next[itemKey(name)] = { name, text: text.trim(), updatedAt: "" }; else delete next[itemKey(name)]; return next; });
+      toast(text.trim() ? "Secret note saved" : "Secret note removed");
+    } catch (e) { toast((e as Error).message); }
+  };
+  const onSheet = new Set(d.inventory.map((it) => itemKey(it.name)));
+  const orphans = Object.entries(dmNotes).filter(([k]) => !onSheet.has(k));
   const pickItem = (i: number, e: SrdEntry) => {
     const item = { ...d.inventory[i], name: e.name, weight: Number(e.weight) || 0, notes: e.type === "magic" ? `${e.rarity}${e.attunement ? ", requires attunement" : ""}` : [e.damage, e.properties?.join(", ")].filter(Boolean).join(" · ") };
     const inventory = d.inventory.map((it, j) => (j === i ? item : it));
@@ -564,7 +580,7 @@ function InventoryEditor({ d, dv, upd }: { d: CharacterData; dv: ReturnType<type
         <div key={i} className="item-entry">
         <div className="row" style={{ marginBottom: 4 }}>
           <button type="button" className={`small item-toggle${it.description?.trim() ? " has-desc" : ""}`} aria-expanded={openItems.has(i)} aria-label={`${openItems.has(i) ? "Hide" : "Show"} description of ${it.name || "item"}`}
-            title={it.description?.trim() ? "Description" : "Add a description"} onClick={() => toggleItem(i)}>{openItems.has(i) ? "▾" : "▸"}{it.description?.trim() ? " 📜" : ""}</button>
+            title={it.description?.trim() ? "Description" : "Add a description"} onClick={() => toggleItem(i)}>{openItems.has(i) ? "▾" : "▸"}{it.description?.trim() ? " 📜" : ""}{dmNotes[itemKey(it.name)] ? " 🔒" : ""}</button>
           <input type="number" value={it.qty} aria-label="Quantity" title="Quantity" style={{ width: 52 }} onChange={(e) => set(i, { qty: Number(e.target.value) })} />
           <SrdInput className="grow" value={it.name} placeholder="Item" types={["equipment", "magic"]} onChange={(v) => set(i, { name: v })} onPick={(e) => pickItem(i, e)} />
           <SrdInfo type="equipment" name={it.name} own={it.description} />
@@ -580,12 +596,47 @@ function InventoryEditor({ d, dv, upd }: { d: CharacterData; dv: ReturnType<type
             <label>Short note<input value={it.notes ?? ""} maxLength={200} onChange={(e) => set(i, { notes: e.target.value })} placeholder="e.g. +1, rare, requires attunement · 3 charges" /></label>
             <label>Description<textarea rows={4} value={it.description ?? ""} maxLength={4000} onChange={(e) => set(i, { description: e.target.value })}
               placeholder="What it does, charges and how they come back, any homebrew rules, how it looks and where it came from…" /></label>
+            {dmItems && (it.name.trim()
+              ? <ItemDmNote key={itemKey(it.name)} name={it.name} saved={dmNotes[itemKey(it.name)]?.text ?? ""} onSave={(t) => saveDmNote(it.name, t)} />
+              : <p className="muted" style={{ fontSize: 12, margin: 0 }}>🔒 Name the item to add a DM-only note.</p>)}
           </div>
         )}
         </div>
       ))}
+      {dmItems && orphans.length > 0 && (
+        <details className="item-dm-orphans">
+          <summary className="muted">🔒 {orphans.length} DM-only note{orphans.length === 1 ? "" : "s"} for items no longer on the sheet</summary>
+          {orphans.map(([k, n]) => (
+            <div key={k} className="row" style={{ alignItems: "flex-start", gap: 6, marginTop: 4 }}>
+              <span className="grow"><b>{n.name}:</b> <span style={{ whiteSpace: "pre-wrap" }}>{n.text}</span></span>
+              <button type="button" className="small danger" onClick={() => confirm(`Delete the secret note for "${n.name}"?`) && saveDmNote(n.name, "")}>Delete</button>
+            </div>
+          ))}
+          <p className="muted" style={{ fontSize: 12, margin: "4px 0 0" }}>A note comes back if an item with that name is added again (for example after renaming it back).</p>
+        </details>
+      )}
       {attuned > 3 && <div className="error">More than 3 attuned items. 5e allows 3.</div>}
       <button type="button" className="small" onClick={() => upd({ inventory: [...d.inventory, { name: "", qty: 1, weight: 0, equipped: false, attuned: false, notes: "" }] })}>+ Item</button>
+    </div>
+  );
+}
+
+/** The DM's secret note on one item: saved on its own (it never goes into the sheet the player can read). */
+function ItemDmNote({ name, saved, onSave }: { name: string; saved: string; onSave: (text: string) => Promise<void> }) {
+  const [text, setText] = useState(saved);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setText(saved), [saved]);
+  const changed = text.trim() !== saved.trim();
+  return (
+    <div className="item-dm-note">
+      <label>🔒 DM only <span className="muted" style={{ fontWeight: 400 }}>(the player never sees this)</span>
+        <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} maxLength={4000}
+          placeholder={`Secrets about ${name || "this item"}: it's cursed, its true name, the third charge's hidden effect, who wants it back…`} />
+      </label>
+      <div className="row" style={{ gap: 6 }}>
+        <button type="button" className="small primary" disabled={!changed || busy} onClick={async () => { setBusy(true); await onSave(text); setBusy(false); }}>{busy ? "Saving…" : "Save secret note"}</button>
+        {changed && <span className="muted" style={{ fontSize: 12 }}>Not saved yet. This saves on its own, not with the sheet.</span>}
+      </div>
     </div>
   );
 }

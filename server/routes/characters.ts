@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { all, one, parseJSON, run, type Row, dmNotesText } from "../db.ts";
+import { all, one, parseJSON, run, type Row, dmNotesText, itemKey } from "../db.ts";
 import { campaignRole, requireUser } from "../auth.ts";
 import { campaignAccess, HttpError, num, publicCampaignContext, sheetUpload } from "../helpers.ts";
 import { notify, broadcastMap, broadcastInitiative, postChat, emitCampaign } from "../realtime.ts";
@@ -46,6 +46,10 @@ function characterOut(c: Row, viewerId: number) {
     isDM,
     // Secret DM notes go only to this campaign's DM
     dmNotes: isDM ? dmNotesText(c.id) : undefined,
+    // DM-only notes on this hero's items, by item name (lower case)
+    itemDmNotes: isDM
+      ? Object.fromEntries(all("SELECT item_key, item_name, text, updated_at FROM character_item_dm_notes WHERE character_id = ?", c.id).map((n) => [n.item_key, { name: n.item_name, text: n.text, updatedAt: n.updated_at }]))
+      : undefined,
     dmNoteItems: isDM
       ? all("SELECT id, text, pinned, created_at AS createdAt, updated_at AS updatedAt FROM character_dm_note_items WHERE character_id = ? ORDER BY pinned DESC, id DESC", c.id).map((n) => ({ ...n, pinned: !!n.pinned }))
       : undefined,
@@ -849,4 +853,21 @@ characterRoutes.post("/characters/ai-generate", async (req, res) => {
   });
   const data = sheetToCharacter(g, rules);
   res.json({ data, summary: g.summary, dmCheckNotes: g.dm_check_notes });
+});
+
+/** The DM's secret note on one of this hero's items (an empty note removes it). Only the campaign's DM. */
+characterRoutes.put("/characters/:id/item-dm-notes", (req, res) => {
+  const c = dmNoteAccess(num(req.params.id), req.user!.id);
+  const name = String(req.body?.item ?? "").trim().slice(0, 120);
+  const key = itemKey(name);
+  if (!key) throw new HttpError(400, "Give the item a name first");
+  const text = String(req.body?.text ?? "").trim().slice(0, 4000);
+  if (!text) run("DELETE FROM character_item_dm_notes WHERE character_id = ? AND item_key = ?", c.id, key);
+  else {
+    if (!one("SELECT id FROM character_item_dm_notes WHERE character_id = ? AND item_key = ?", c.id, key)
+      && (one("SELECT COUNT(*) AS n FROM character_item_dm_notes WHERE character_id = ?", c.id)!.n as number) >= 200) throw new HttpError(400, "That's a lot of item notes. Delete some old ones first.");
+    run(`INSERT INTO character_item_dm_notes (character_id, item_key, item_name, text) VALUES (?,?,?,?)
+      ON CONFLICT (character_id, item_key) DO UPDATE SET text = excluded.text, item_name = excluded.item_name, updated_at = datetime('now')`, c.id, key, name, text);
+  }
+  res.json({ ok: true });
 });
