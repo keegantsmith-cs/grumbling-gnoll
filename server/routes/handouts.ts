@@ -99,7 +99,7 @@ function reveal(campaignId: number, dmId: number, r: Reveal, to: unknown) {
   const payload = { id: `${shownAt}-${Math.random().toString(36).slice(2, 7)}`, kind: r.kind, title: r.title, body: r.body, fileUrl: r.fileUrl, fileType: r.fileType };
   eachSocket(campaignId, (s, d) => {
     if (d.isDM) s.emit("handout", { ...payload, shownTo: who.map((p) => p.name), everyone });
-    else if (ids.has(d.user.id)) s.emit("handout", payload); // the player never learns who else got it
+    else if (ids.has(d.user.id) || (d.tv && everyone)) s.emit("handout", payload); // the player never learns who else got it; the TV shows it only when everyone got it
   });
   // A line in the chat, so anyone who looked away can find it again: public if everyone got it, a private note to each chosen player otherwise
   const text = `📜 Handout: "${r.title}". It's saved in your journal.`;

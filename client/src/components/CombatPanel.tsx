@@ -6,6 +6,7 @@ import type { CampaignSocket, InitEntry, Token } from "../socket";
 import type { Campaign } from "../pages/Campaign";
 import { useStatus } from "../hooks";
 import { Pips } from "./SheetPlay";
+import { useTonight } from "../tonight";
 
 /** Ids of the characters this person owns (to know which tokens they may act with). */
 export function useOwnedCharacterIds(campaignId: number, me: number) {
@@ -59,7 +60,9 @@ export function CombatPanel({ campaign, live, tokenId, setTokenId }: { campaign:
   const [error, setError] = useState("");
   const [targets, setTargets] = useState<number[]>([]);
   const [mode, setMode] = useState<Mode>("normal");
-  const [ownDice, setOwnDice] = useLocalFlag("gnoll-own-dice");
+  // at the table in person, real dice is the starting choice (remembered separately from online nights)
+  const { inPerson } = useTonight();
+  const [ownDice, setOwnDice] = useLocalFlag(inPerson ? "gnoll-own-dice-inperson" : "gnoll-own-dice", inPerson);
   const [hidden, setHidden] = useState(false); // DM: show the roll to everyone / player: keep it secret
   const [last, setLast] = useState<Last | null>(null);
   const [prompt, setPrompt] = useState<Prompt | null>(null);

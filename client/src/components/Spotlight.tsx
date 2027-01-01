@@ -5,7 +5,7 @@ import { CallRollButton } from "./Suspense";
 
 interface Option { kind: "roll" | "scene" | "action"; text: string; skill?: string; why?: string }
 interface Quiet {
-  characterId: number; name: string; userId: number; player: string; summary: string; online: boolean; quietMinutes: number | null; messages: number; rolls: number;
+  characterId: number; name: string; userId: number; player: string; summary: string; online: boolean; quietMinutes: number | null; messages: number; rolls: number; atTable?: boolean;
   area: { name: string; source: string; readAloud?: string; sensory?: string; dmNotes?: string; nearby: { title: string; note: string; revealed: boolean }[] };
   options: Option[];
 }
@@ -22,7 +22,7 @@ export function Spotlight({ campaignId, changed }: { campaignId: number; changed
   useEffect(() => { load(); const t = setInterval(load, 45000); return () => clearInterval(t); }, [campaignId]);
   useEffect(() => { if (["characters", "maps", "presence"].includes(changed.what)) load(); }, [changed.at]);
   if (!data) return null;
-  const online = data.players.filter((p) => p.online);
+  const online = data.players.filter((p) => p.online || p.atTable);
   const list = all ? data.players : online.slice(0, 3);
   return (
     <div className="card tonight-wide">
@@ -57,9 +57,9 @@ function QuietCard({ q, campaignId, aiEnabled, toast }: { q: Quiet; campaignId: 
     <div className="spot-card">
       <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
         <b>{q.name}</b><span className="muted">{q.player}</span>
-        <span className={`pill ${q.quietMinutes == null || q.quietMinutes >= 20 ? "warn" : ""}`}>{quietText(q)}</span>
+        {q.atTable && !q.online ? <span className="pill">🪑 at the table</span> : <span className={`pill ${q.quietMinutes == null || q.quietMinutes >= 20 ? "warn" : ""}`}>{quietText(q)}</span>}
         <span className="muted" style={{ fontSize: 12 }}>{q.messages} message{q.messages === 1 ? "" : "s"}, {q.rolls} roll{q.rolls === 1 ? "" : "s"} this evening</span>
-        {!q.online && <span className="pill">away</span>}
+        {!q.online && !q.atTable && <span className="pill">away</span>}
       </div>
       <div className="spot-area">📍 <b>{q.area.name}</b>
         {q.area.nearby.length > 0 && <span className="muted"> · near {q.area.nearby.map((p) => `${p.title}${p.revealed ? "" : " (hidden from players)"}`).join(", ")}</span>}

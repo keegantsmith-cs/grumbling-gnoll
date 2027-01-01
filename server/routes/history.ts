@@ -49,10 +49,20 @@ function recapFor(campaignId: number, s: Session, isDM: boolean) {
 
 const inRange = (s: Session) => [s.start, s.end] as const;
 
+/** Who was checked in for an evening (check-ins usually happen a little before the first roll), and how. */
+function attendanceFor(campaignId: number, s: Session) {
+  return all(
+    `SELECT a.user_id, a.how, u.display_name AS name FROM attendance a JOIN users u ON u.id = a.user_id
+     WHERE a.campaign_id = ? AND a.how != 'away' AND a.at BETWEEN datetime(?, '-3 hours') AND datetime(?, '+1 hour') ORDER BY a.id`,
+    campaignId, s.start, s.end,
+  );
+}
+
 function findSession(campaignId: number, sid: number, userId: number, isDM: boolean) {
   const s = sessionsOf(campaignId).find((x) => x.firstId === sid);
   // An evening a player saw nothing of (the DM testing things on their own) doesn't exist for them
-  if (!s || (!isDM && visibleChat(campaignId, s, userId, false).length === 0)) throw new HttpError(404, "Session not found");
+  // (someone checked in at the table that evening was there too, even if they never typed anything)
+  if (!s || (!isDM && visibleChat(campaignId, s, userId, false).length === 0 && !attendanceFor(campaignId, s).some((a) => a.user_id === userId))) throw new HttpError(404, "Session not found");
   return s;
 }
 
@@ -65,7 +75,15 @@ function details(campaignId: number, s: Session, userId: number, isDM: boolean) 
     rolls: rolls.length,
     nat20s: rolls.filter((m) => (m.body as Row).crit === "success").length,
     nat1s: rolls.filter((m) => (m.body as Row).crit === "fail").length,
-    players: [...new Set(chat.filter((m) => m.userId).map((m) => m.name))],
+    players: (() => {
+      const names = new Set(chat.filter((m) => m.userId).map((m) => m.name as string));
+      for (const a of attendanceFor(campaignId, s)) {
+        const label = a.how === "in_person" ? `${a.name} (in person)` : a.name;
+        names.delete(a.name);
+        names.add(label);
+      }
+      return [...names];
+    })(),
   };
   // Fights that started that evening: all of them for the DM; for players only the ones the DM shared, in the player-safe version
   const fights = all(

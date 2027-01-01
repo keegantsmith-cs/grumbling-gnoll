@@ -15,6 +15,8 @@ import { BreakBanner } from "../components/Break";
 import { MugLayer } from "../components/Toasts";
 import { SceneCardOverlay } from "../components/SceneCard";
 import { MomentBanner, useMoments } from "../moments";
+import { TonightContext, useTonightState, type PlayMode } from "../tonight";
+import { TonightBanner } from "../components/TonightMode";
 
 // The pages other than the table are fetched the first time someone opens them, so the table (and the login) load faster.
 const Approvals = lazy(() => import("./Approvals").then((m) => ({ default: m.Approvals })));
@@ -41,9 +43,12 @@ export interface Campaign {
   discord?: { webhook: string; dmWebhook: string; options: Record<string, boolean>; invite: string; serverId: string };
   discordVoice: { invite: string | null; widget: boolean };
   members: { id: number; username: string; displayName: string; role: string }[];
+  playMode: PlayMode;
+  /** DM only: the TV / table screen link's key (null when switched off) */
+  tvToken?: string | null;
 }
 
-export function CampaignPage({ id, tab, sub }: { id: number; tab: string; sub?: string }) {
+export function CampaignPage({ id, tab, sub, defaulted = false }: { id: number; tab: string; sub?: string; /** no tab in the link: the usual starting page */ defaulted?: boolean }) {
   const { toast } = useStatus();
   const live = useCampaignSocket(id, toast);
   const { data: campaign, error, reload } = useLoad<Campaign>(`/campaigns/${id}`);
@@ -57,6 +62,15 @@ export function CampaignPage({ id, tab, sub }: { id: number; tab: string; sub?: 
   const moments = useMoments(live, id, status.user?.id ?? 0, !!campaign?.isDM);
   const approvals = useLoad<any[]>(campaign?.isDM ? `/campaigns/${id}/approvals` : null, [campaign?.isDM]);
   // AI companions: the DM sees all of them; a player only the ones bonded to their own heroes (each gets its own tab)
+  const tonight = useTonightState(id, campaign?.playMode ?? "online", !!campaign?.isDM, live.changed);
+  // in person tonight: a player opening the campaign lands on their own character (the map is on the TV)
+  const myChars = useLoad<any[]>(campaign && !campaign.isDM && campaign.playMode !== "online" ? `/characters?campaignId=${id}` : null, [campaign?.isDM, campaign?.playMode]);
+  const myCharacterId = (myChars.data ?? []).find((c) => c.ownerId === status.user?.id && c.status === "approved")?.id ?? null;
+  useEffect(() => {
+    if (!defaulted || !tonight.inPerson || !myChars.data || !status.user) return;
+    const mine = myChars.data.find((c) => c.ownerId === status.user!.id && c.status === "approved");
+    if (mine) go(`c/${id}/characters/${mine.id}`);
+  }, [myChars.data, tonight.inPerson]);
   const companions = useLoad<import("../components/Companions").Companion[]>(`/campaigns/${id}/companions`, [id]);
 
   useEffect(() => {
@@ -110,7 +124,7 @@ export function CampaignPage({ id, tab, sub }: { id: number; tab: string; sub?: 
   const labelParts = (label: string) => [label.split(" ")[0], label.slice(label.indexOf(" ") + 1)] as const;
 
   return (
-    <>
+    <TonightContext.Provider value={tonight}>
       <DiceTray />
       <HandoutOverlay live={live} isDM={dm} />
       <NightOverlay live={live} />
@@ -156,12 +170,13 @@ export function CampaignPage({ id, tab, sub }: { id: number; tab: string; sub?: 
       <MugLayer live={live} me={status.user?.id ?? 0} />
       <BreakBanner live={live} />
       {tab !== "help" && <HelpBanner campaign={campaign} />}
+      {(tab === "table" || tab === "characters") && <TonightBanner campaign={campaign} me={tonight.me} inPerson={tonight.inPerson} myCharacterId={tab === "characters" && sub === String(myCharacterId) ? null : myCharacterId} />}
       {tab === "table" ? (
         <TableView campaign={campaign} live={live} />
       ) : (
         <div className="page">
           <Suspense fallback={<div className="muted">Loading...</div>}>
-          {tab === "tonight" && dm && <Tonight campaign={campaign} changed={live.changed} live={live} />}
+          {tab === "tonight" && dm && <Tonight campaign={campaign} changed={live.changed} live={live} reloadCampaign={reload} />}
           {tab === "ambience" && dm && <AmbienceTab campaign={campaign} />}
           {tab === "handouts" && dm && <HandoutsTab campaign={campaign} />}
           {tab === "loot" && dm && <LootTab campaign={campaign} changed={live.changed} />}
@@ -181,6 +196,6 @@ export function CampaignPage({ id, tab, sub }: { id: number; tab: string; sub?: 
           </Suspense>
         </div>
       )}
-    </>
+    </TonightContext.Provider>
   );
 }

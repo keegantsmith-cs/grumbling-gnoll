@@ -29,6 +29,8 @@ const out = (c: any, isDM: boolean) => ({
   sessionWeekly: !!c.session_weekly,
   discord: isDM ? { webhook: c.discord_webhook, dmWebhook: c.discord_dm_webhook, options: JSON.parse(c.discord_options || "{}"), invite: c.discord_invite, serverId: c.discord_server_id } : undefined,
   discordVoice: { invite: c.discord_invite || null, widget: !!c.discord_server_id },
+  playMode: (["online", "in_person", "mixed"].includes(c.play_mode) ? c.play_mode : "online") as "online" | "in_person" | "mixed",
+  tvToken: isDM ? c.tv_token ?? null : undefined,
   isDM,
 });
 

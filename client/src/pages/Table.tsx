@@ -24,7 +24,7 @@ import type { Poi } from "../socket";
 
 type Tool = "select" | "measure" | "ping" | "reveal" | "revealRect" | "hideRect";
 
-function useHtmlImage(url: string | null | undefined) {
+export function useHtmlImage(url: string | null | undefined) {
   const [img, setImg] = useState<HTMLImageElement | null>(null);
   useEffect(() => {
     if (!url) { setImg(null); return; }
@@ -446,7 +446,7 @@ function ToolBtn({ t, cur, set, label, title }: { t: Tool; cur: Tool; set: (t: T
   return <button className={cur === t ? "active" : ""} aria-pressed={cur === t} onClick={() => set(t)} title={title}>{label}</button>;
 }
 
-function FogShapes({ map, draft }: { map: MapState; draft: FogShape | null }) {
+export function FogShapes({ map, draft }: { map: MapState; draft: FogShape | null }) {
   const shapes = draft ? [...map.fog, draft] : map.fog;
   // Everything starts black; "reveal" shapes cut holes, "hide" shapes paint black again.
   return (
@@ -463,7 +463,7 @@ function FogShapes({ map, draft }: { map: MapState; draft: FogShape | null }) {
   );
 }
 
-function TokenNode({ t, map, scale, draggable, selected, onSelect, onTapSelect, onPress, onMove }: { t: Token; map: MapState; scale: number; draggable: boolean; selected: boolean; onSelect: () => void; onTapSelect: () => void; onPress?: (e: Konva.KonvaEventObject<PointerEvent>) => void; onMove: (x: number, y: number) => void }) {
+export function TokenNode({ t, map, scale, draggable, selected, onSelect, onTapSelect, onPress, onMove }: { t: Token; map: MapState; scale: number; draggable: boolean; selected: boolean; onSelect: () => void; onTapSelect: () => void; onPress?: (e: Konva.KonvaEventObject<PointerEvent>) => void; onMove: (x: number, y: number) => void }) {
   const img = useHtmlImage(t.imageUrl);
   const r = (map.gridSize * t.size) / 2 * 0.92;
   const hpPct = t.hp != null && t.maxHp ? Math.max(0, Math.min(1, t.hp / t.maxHp)) : null;

@@ -1,3 +1,4 @@
+import { isRoomQuiet } from "../audio";
 // On-screen dice: every roll at the table tumbles across the screen and lands on the server's result.
 import { useEffect, useRef } from "react";
 
@@ -113,7 +114,7 @@ export const diceSettings = {
 let audio: AudioContext | null = null;
 let lastClack = 0;
 export function clack(strength: number) {
-  if (!diceSettings.sound) return;
+  if (!diceSettings.sound || isRoomQuiet()) return;
   const now = performance.now();
   if (now - lastClack < 35) return;
   lastClack = now;
@@ -139,7 +140,7 @@ export function clack(strength: number) {
 
 /** A little tune: [frequency, start (s), length (s)] notes. `sad` bends each note down and muffles it. */
 export function tones(notes: [number, number, number][], type: OscillatorType, volume: number, sad = false) {
-  if (!diceSettings.sound) return;
+  if (!diceSettings.sound || isRoomQuiet()) return;
   try {
     audio ??= new AudioContext();
     if (audio.state === "suspended") void audio.resume();

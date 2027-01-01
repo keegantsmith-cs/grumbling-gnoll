@@ -7,6 +7,8 @@ import { CampaignPage } from "./pages/Campaign";
 import { CharacterPage } from "./pages/CharacterSheet";
 import { Account } from "./pages/Account";
 import { SIGNED_OUT_EVENT } from "./socket";
+import { lazy, Suspense } from "react";
+const TvScreen = lazy(() => import("./pages/TvScreen").then((m) => ({ default: m.TvScreen })));
 
 export function App() {
   const [status, setStatus] = useState<Status | null>(null);
@@ -30,11 +32,13 @@ export function App() {
     return () => window.removeEventListener(SIGNED_OUT_EVENT, onOut);
   }, [toast, refresh]);
 
+  // The TV / table screen: its link is its own pass, so it opens without logging in
+  if (route[0] === "tv" && route[1]) return <Suspense fallback={<div className="center-page muted">Setting up the table screen...</div>}><TvScreen token={route[1]} /></Suspense>;
   if (!status) return <div className="center-page muted">Opening the tavern doors...</div>;
 
   let page;
   if (!status.user) page = <Login />;
-  else if (route[0] === "c" && route[1]) page = <CampaignPage key={route[1]} id={Number(route[1])} tab={route[2] ?? "table"} sub={route[3]} />;
+  else if (route[0] === "c" && route[1]) page = <CampaignPage key={route[1]} id={Number(route[1])} tab={route[2] ?? "table"} sub={route[3]} defaulted={!route[2]} />;
   else if (route[0] === "character" && route[1]) page = <div className="page"><CharacterPage id={Number(route[1])} /></div>;
   else if (route[0] === "account") page = <Account />;
   else page = <Home />;

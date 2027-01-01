@@ -22,7 +22,7 @@ nightRoutes.post("/campaigns/:id/night/end", (req, res) => {
   const card: NightCard = { ...full, awards: keep ? full.awards.filter((a) => keep.has(a.key)) : full.awards, endedAt: new Date().toISOString() };
   const since = nightStart(id);
   run("INSERT INTO nights (campaign_id, started_at, card) VALUES (?,?,?)", id, since, JSON.stringify(card));
-  eachSocket(id, (s, d) => s.emit("night", { ...card, campaignName: campaign.name, you: d.isDM ? [] : personalLines(id, d.user.id, since) }));
+  eachSocket(id, (s, d) => s.emit("night", { ...card, campaignName: campaign.name, you: d.isDM || d.tv ? [] : personalLines(id, d.user.id, since) }));
   const lines = card.awards.map((a) => `${a.icon} ${a.title}: ${a.names.join(" & ")} (${a.detail})`);
   postChat(id, null, "text", { text: `🍻 Last orders! ${card.fights ? `${card.fights} fight${card.fights === 1 ? "" : "s"}, ${card.rounds} round${card.rounds === 1 ? "" : "s"}. ` : ""}Thanks for a good night.${lines.length ? `\n${lines.join("\n")}` : ""}` });
   res.json({ ok: true, shown: card.awards.length, night: one("SELECT MAX(id) AS n FROM nights")?.n });

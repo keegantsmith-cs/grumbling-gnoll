@@ -11,6 +11,7 @@ import { BreakControl } from "../components/Break";
 import { SceneCards } from "../components/SceneCard";
 import { CallRollButton } from "../components/Suspense";
 import { MonsterReference } from "../components/MonsterReference";
+import { TonightMode, WhoIsHere } from "../components/TonightMode";
 import { PreparedEncounters } from "../components/PreparedEncounters";
 
 interface Dash {
@@ -25,7 +26,7 @@ interface Dash {
 const hpColor = (hp: number, max: number) => (hp <= 0 ? "#6b1d12" : hp / Math.max(1, max) <= 0.25 ? "#b3392b" : hp / Math.max(1, max) <= 0.5 ? "#c79a3b" : "#4f8a3a");
 
 /** DM only: everything you need during the session on one screen. */
-export function Tonight({ campaign, changed, live }: { campaign: Campaign; changed: { what: string; at: number }; live: CampaignSocket }) {
+export function Tonight({ campaign, changed, live, reloadCampaign }: { campaign: Campaign; changed: { what: string; at: number }; live: CampaignSocket; reloadCampaign: () => void }) {
   const { toast } = useStatus();
   const { data, reload } = useLoad<Dash>(`/campaigns/${campaign.id}/dashboard`);
   const ambience = useLoad<{ now: { playing: boolean; scene?: string }; scenes: string[]; tracks: { scene: string; kind: string }[] }>(`/campaigns/${campaign.id}/ambience`);
@@ -62,7 +63,8 @@ export function Tonight({ campaign, changed, live }: { campaign: Campaign; chang
         </div>
       )}
 
-      <WhoIsHere campaign={campaign} live={live} party={data.party} />
+      <TonightMode campaign={campaign} reload={reloadCampaign} />
+      <WhoIsHere campaign={campaign} live={live} />
 
       <div className="col" style={{ marginBottom: 12, gap: 8 }}>
         <BreakControl campaignId={campaign.id} live={live} />
@@ -152,25 +154,3 @@ export function Tonight({ campaign, changed, live }: { campaign: Campaign; chang
   );
 }
 
-/** Who's at the table right now and who hasn't turned up yet. Worked out from the live "who's online" list; only the DM sees this page. */
-function WhoIsHere({ campaign, live, party }: { campaign: Campaign; live: CampaignSocket; party: Dash["party"] }) {
-  const players = campaign.members.filter((m) => m.role !== "dm" && m.id !== campaign.dmUserId);
-  if (!players.length) return <div className="card" style={{ marginBottom: 12 }}><b>🚪 Who's here</b><p className="muted" style={{ margin: "4px 0 0" }}>Nobody has been invited yet. Use <b>Invite players</b> on the Home page.</p></div>;
-  const here = new Set(live.presence.map((p) => p.id));
-  const heroOf = (uid: number) => party.filter((p) => p.ownerId === uid).map((p) => p.name).join(", ");
-  const rows = players.map((m) => ({ id: m.id, name: m.displayName, hero: heroOf(m.id), here: here.has(m.id) }));
-  const missing = rows.filter((r) => !r.here);
-  return (
-    <div className="card here-card" style={{ marginBottom: 12 }} aria-label="Who is here">
-      <div className="row"><b className="grow">🚪 Who's here</b><span className={`pill${missing.length ? " warn" : ""}`}>{rows.length - missing.length} of {rows.length} players</span></div>
-      <p className="muted" style={{ margin: "4px 0 6px", fontSize: 13 }}>{missing.length ? <>Still on their way: <b>{missing.map((r) => r.name).join(", ")}</b></> : "Everyone's pulled up a chair. Time to begin!"}</p>
-      <div className="here-list">
-        {rows.map((r) => (
-          <span key={r.id} className={`here-chip ${r.here ? "in" : "out"}`} title={r.here ? "At the table" : "Not here yet"}>
-            <span aria-hidden="true">{r.here ? "🟢" : "⚪"}</span> <b>{r.name}</b>{r.hero && <span className="muted"> · {r.hero}</span>}<span className="sr-only"> {r.here ? "is here" : "is not here yet"}</span>
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}

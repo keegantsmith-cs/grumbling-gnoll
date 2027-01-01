@@ -1,7 +1,7 @@
 // Live table: maps, tokens, fog of war, chat, dice, initiative.
 import type { Server as HttpServer } from "node:http";
 import { Server, type Socket } from "socket.io";
-import { all, one, parseJSON, run, type Row } from "./db.ts";
+import { all, one, parseJSON, run, type Row, tvCampaign, TV_COOKIE } from "./db.ts";
 import { COOKIE, campaignRole, userFromToken } from "./auth.ts";
 import { serverTroubleMessage } from "./trouble.ts";
 import { describeRoll, diceList, rollDice } from "../shared/dice.ts";
@@ -32,7 +32,11 @@ export interface SocketData {
   token?: string;
   campaignId?: number;
   isDM?: boolean;
+  /** a TV / table screen: watches one campaign exactly like a player with no character, and can't send anything */
+  tv?: number;
 }
+/** The id a TV screen uses: no real person has it, so it never matches a whisper, a token owner or a handout list. */
+export const TV_USER_ID = -1;
 
 const room = (campaignId: number) => `campaign:${campaignId}`;
 
@@ -329,7 +333,13 @@ export function initRealtime(server: HttpServer) {
   io.use((socket, next) => {
     const cookies = parseCookie(socket.handshake.headers.cookie ?? "");
     const user = userFromToken(cookies[COOKIE]);
-    if (!user) return next(new Error("Please log in"));
+    if (!user) {
+      const tv = tvCampaign(cookies[TV_COOKIE]);
+      if (!tv) return next(new Error("Please log in"));
+      (socket.data as SocketData).user = { id: TV_USER_ID, display_name: "Table screen" };
+      (socket.data as SocketData).tv = tv;
+      return next();
+    }
     (socket.data as SocketData).user = user;
     (socket.data as SocketData).token = cookies[COOKIE];
     next();
@@ -360,12 +370,14 @@ export function initRealtime(server: HttpServer) {
       return false;
     };
     (socket as unknown as { on: typeof rawOn }).on = (ev, fn) => rawOn(ev, (...args: unknown[]) => {
+      // the TV only watches: it may join its own campaign and nothing else
+      if (d.tv && ev !== "join" && ev !== "disconnect") return;
       if (tooMany(ev)) { const ack = args[args.length - 1]; if (typeof ack === "function") (ack as (r: unknown) => void)({ error: "Slow down a little." }); return; }
       try { const r = fn(...args); if (r && typeof (r as Promise<unknown>).catch === "function") (r as Promise<unknown>).catch(report); } catch (e) { report(e); }
     });
 
     socket.on("join", (campaignId: number) => {
-      const role = campaignRole(Number(campaignId), d.user.id);
+      const role = d.tv ? (d.tv === Number(campaignId) ? "tv" : null) : campaignRole(Number(campaignId), d.user.id);
       if (!role) return socket.emit("toast", "You're not in that campaign");
       if (d.campaignId) socket.leave(room(d.campaignId));
       d.campaignId = Number(campaignId);
@@ -380,7 +392,7 @@ export function initRealtime(server: HttpServer) {
       socket.emit("break", breakState(d.campaignId));
       socket.emit("presence", presence(d.campaignId));
       socket.to(room(d.campaignId)).emit("presence", presence(d.campaignId));
-      announceArrival(d.campaignId, d.user.id, d.user.display_name, socket);
+      if (!d.tv) announceArrival(d.campaignId, d.user.id, d.user.display_name, socket);
     });
 
     socket.on("disconnect", () => {
@@ -715,7 +727,9 @@ const arrivedAt = new Map<string, number>();
  * Quiet when the DM has switched it off, when the person already has another tab open, and when a flaky connection bounces within 2 minutes.
  */
 function announceArrival(campaignId: number, userId: number, name: string, socket: Socket) {
-  if (one("SELECT announce_arrivals AS a FROM campaigns WHERE id = ?", campaignId)?.a === 0) return;
+  const c = one("SELECT announce_arrivals AS a, play_mode FROM campaigns WHERE id = ?", campaignId);
+  // quiet when switched off, and on in-person nights (everyone's in the same room)
+  if (c?.a === 0 || c?.play_mode === "in_person") return;
   let tabs = 0;
   eachSocket(campaignId, (_s, d) => { if (d.user.id === userId) tabs++; });
   if (tabs > 1) return;
@@ -729,13 +743,13 @@ function announceArrival(campaignId: number, userId: number, name: string, socke
 /** Who has the table open right now (user ids). */
 export function onlineUserIds(campaignId: number): Set<number> {
   const ids = new Set<number>();
-  if (io) eachSocket(campaignId, (_s, d) => ids.add(d.user.id));
+  if (io) eachSocket(campaignId, (_s, d) => { if (!d.tv) ids.add(d.user.id); });
   return ids;
 }
 
 function presence(campaignId: number) {
   const names = new Map<number, string>();
-  eachSocket(campaignId, (_s, d) => names.set(d.user.id, d.user.display_name));
+  eachSocket(campaignId, (_s, d) => { if (!d.tv) names.set(d.user.id, d.user.display_name); });
   return [...names.entries()].map(([id, name]) => ({ id, name }));
 }
 
@@ -832,4 +846,10 @@ export function monsterMeta(m: Row) {
     if (reach || range) attacks.push({ name: a.name, reach: reach ? Number(reach[1]) : undefined, normal: range ? Number(range[1]) : undefined, long: range?.[2] ? Number(range[2]) : undefined });
   }
   return { speed: walk, otherSpeeds: other, vision, attacks: attacks.slice(0, 6) };
+}
+
+/** The DM replaced or switched off the TV link: hang up on screens still using the old one. */
+export function dropTvScreens(campaignId: number) {
+  if (!io) return;
+  eachSocket(campaignId, (s, d) => { if (d.tv) s.disconnect(true); });
 }

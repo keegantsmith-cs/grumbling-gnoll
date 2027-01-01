@@ -31,7 +31,7 @@ export interface Ping { x: number; y: number; name: string; at: number }
 export const SIGNED_OUT_EVENT = "gnoll-signed-out";
 
 /** One live connection per open campaign. Keeps map, chat, initiative and who's online up to date. */
-export function useCampaignSocket(campaignId: number, onToast: (m: string) => void) {
+export function useCampaignSocket(campaignId: number, onToast: (m: string) => void, opts: { /** the TV / table screen: no login; tell it when its link stops working */ onTvGone?: () => void } = {}) {
   const [socket, setSocket] = useState<Socket | null>(null);
   const [map, setMap] = useState<MapState | null>(null);
   const [chat, setChat] = useState<ChatMsg[]>([]);
@@ -48,6 +48,8 @@ export function useCampaignSocket(campaignId: number, onToast: (m: string) => vo
   const [changed, setChanged] = useState<{ what: string; at: number }>({ what: "", at: 0 });
   const toastRef = useRef(onToast);
   toastRef.current = onToast;
+  const optsRef = useRef(opts);
+  optsRef.current = opts;
 
   useEffect(() => {
     const s = io({ transports: ["websocket", "polling"] });
@@ -56,6 +58,7 @@ export function useCampaignSocket(campaignId: number, onToast: (m: string) => vo
     // The server hangs up on purpose when a session ends (logged out elsewhere, password changed). The browser then never retries by itself,
     // so check: if we're signed out say so and go to the login screen, otherwise just reconnect.
     const checkSession = () => {
+      if (optsRef.current.onTvGone) { optsRef.current.onTvGone(); return; }
       fetch("/api/status", { credentials: "same-origin" }).then((r) => r.json()).then((st) => {
         if (st?.user) s.connect(); else window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
       }).catch(() => setTimeout(checkSession, 3000));

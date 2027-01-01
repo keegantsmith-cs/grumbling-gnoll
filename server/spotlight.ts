@@ -44,7 +44,7 @@ export function areaFor(map: Row | undefined, token: Row | undefined): AreaInfo 
 export interface Quiet {
   characterId: number; name: string; userId: number; player: string; summary: string; online: boolean;
   /** minutes since they last said or rolled anything (null: nothing at all tonight) */
-  quietMinutes: number | null; messages: number; rolls: number;
+  quietMinutes: number | null; messages: number; rolls: number; atTable: boolean;
   area: AreaInfo;
   options: Option[];
 }
@@ -87,6 +87,10 @@ export function quietPlayers(campaignId: number): Quiet[] {
   const rules = c.rules_version as RulesVersion;
   const map = c.active_map_id ? one("SELECT * FROM maps WHERE id = ?", c.active_map_id) : undefined;
   const online = onlineUserIds(campaignId);
+  // checked in at the table tonight: here, even without the site open (and "quiet" can't be measured for them)
+  const lastMark = new Map<number, string>();
+  for (const r of all("SELECT user_id, how FROM attendance WHERE campaign_id = ? AND at >= datetime('now', '-12 hours') ORDER BY id", campaignId)) lastMark.set(r.user_id, r.how);
+  const atTable = new Set([...lastMark].filter(([, how]) => how === "in_person").map(([id]) => id));
   const out: Quiet[] = [];
   for (const ch of all("SELECT c.id, c.name, c.owner_id, c.data, u.display_name AS player FROM characters c JOIN users u ON u.id = c.owner_id WHERE c.campaign_id = ? AND c.status = 'approved' ORDER BY c.id", campaignId)) {
     const d = normalizeCharacter(parseJSON(ch.data, {}), rules);
@@ -98,13 +102,14 @@ export function quietPlayers(campaignId: number): Quiet[] {
     const area = areaFor(map, token);
     out.push({
       characterId: ch.id, name: ch.name, userId: ch.owner_id, player: ch.player, summary: `Level ${derive(d).level} ${d.species} ${classSummary(d)}`.trim(),
-      online: online.has(ch.owner_id), quietMinutes: act.n ? Math.max(0, Number(act.mins) || 0) : null,
+      online: online.has(ch.owner_id), atTable: atTable.has(ch.owner_id), quietMinutes: act.n ? Math.max(0, Number(act.mins) || 0) : null,
       messages: Number(act.n) - Number(act.rolls ?? 0), rolls: Number(act.rolls ?? 0), area,
       options: quickOptions(ch.name, d, area.nearby.filter((p) => p.revealed).map((p) => p.title)),
     });
   }
   // online first; then people with nothing at all, then the longest silence
-  return out.sort((a, b) => Number(b.online) - Number(a.online) || (b.quietMinutes ?? 9999) - (a.quietMinutes ?? 9999));
+  const rank = (q: Quiet) => (q.online && !q.atTable ? 2 : q.atTable ? 1 : 0);
+  return out.sort((a, b) => rank(b) - rank(a) || (b.quietMinutes ?? 9999) - (a.quietMinutes ?? 9999));
 }
 
 /** Facts for the AI idea: for the DM's eyes only, so it may use the DM's notes about this spot and this hero. Kept short to keep the cost tiny. */

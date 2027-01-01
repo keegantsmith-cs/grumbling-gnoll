@@ -21,7 +21,11 @@ let view: AudioView = { settings, unlocked, playing: false, scene: "" };
 const listeners = new Set<() => void>();
 const emit = () => { view = { settings, unlocked, playing: !!want.playing, scene: want.playing ? want.scene ?? "" : "" }; listeners.forEach((l) => l()); };
 
-const target = (base: number) => (settings.muted ? 0 : clamp(settings.music * (base / 100)));
+/** In-person nights: players' phones stay silent (the TV / table screen plays the sound for the room). */
+let roomQuiet = false;
+export const isRoomQuiet = () => roomQuiet;
+const silent = () => settings.muted || roomQuiet;
+const target = (base: number) => (silent() ? 0 : clamp(settings.music * (base / 100)));
 
 // ---- volume that works everywhere ----
 // An audio element's own volume setting is ignored on iPhone and iPad (Safari always plays at full level), so sound is
@@ -166,6 +170,8 @@ function tones(notes: number[][], type: OscillatorType, gain: number, length: nu
 export const audio = {
   /** The table's music changed (or we just joined). */
   setAmbience(state: AmbienceState) { want = state ?? { playing: false }; emit(); sync(); },
+  /** In-person nights: keep this device quiet (the room hears the TV). */
+  setRoomQuiet(q: boolean) { if (roomQuiet === q) return; roomQuiet = q; if (cur && !cur.done) cur.v.set(target(cur.base)); emit(); },
   /** Leaving the table: go quiet. */
   stop() { want = { playing: false }; emit(); stopCurrent(); },
   set(patch: Partial<Settings>) {
@@ -176,7 +182,7 @@ export const audio = {
   },
   /** A one-off sound effect from the DM. */
   playSfx(url: string, volume = 80) {
-    if (!unlocked || settings.muted || !url) return;
+    if (!unlocked || silent() || !url) return;
     wakeMixer();
     const v = voice(url, settings.sfx * (volume / 100));
     v.el.addEventListener("ended", () => v.release(), { once: true });
@@ -191,10 +197,10 @@ export const audio = {
     return { setLevel: (l: number) => v.set(l), stop: () => v.release(), playing };
   },
   /** A short, soft chime (a handout appearing). Made in the browser, so there is no sound file to ship. */
-  chime() { if (unlocked && !settings.muted) tones([[523.25, 0], [659.25, 0.12], [783.99, 0.24]], "triangle", 0.18, 0.9); },
+  chime() { if (unlocked && !silent()) tones([[523.25, 0], [659.25, 0.12], [783.99, 0.24]], "triangle", 0.18, 0.9); },
   /** Little "stingers" for big moments, made in the browser (no sound files). Each person can switch them off. */
   moment(kind: "fall" | "rise" | "victory" | "turn" | "thump" | "reveal" | "clink" | "gong" | "door") {
-    if (!unlocked || settings.muted) return;
+    if (!unlocked || silent()) return;
     if (kind === "turn" ? !settings.turn : !settings.moments) return;
     if (kind === "door") { tones([[523.25, 0], [392, 0.16]], "sine", 0.1, 0.7); return; }
     if (kind === "gong") { tones([[110, 0], [164.81, 0.03], [220, 0.06]], "sine", 0.3, 2.2); return; }

@@ -593,3 +593,24 @@ CREATE TABLE IF NOT EXISTS character_item_dm_notes (
 );
 `);
 export const itemKey = (name: string) => String(name ?? "").trim().toLowerCase().replace(/\s+/g, " ").slice(0, 120);
+
+// In-person nights: the TV / table screen link, tonight's play mode, and who's here (attendance)
+addColumn("campaigns", "tv_token", "TEXT");
+addColumn("campaigns", "play_mode", "TEXT NOT NULL DEFAULT 'online'"); // 'online' | 'in_person' | 'mixed'
+db.exec(`
+CREATE TABLE IF NOT EXISTS attendance (
+  id INTEGER PRIMARY KEY,
+  campaign_id INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  how TEXT NOT NULL,             -- 'in_person' | 'online' | 'away'
+  at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_attendance ON attendance(campaign_id, at);
+`);
+/** The campaign a TV / table screen link belongs to (the link is its own pass: no login on the TV). */
+export function tvCampaign(token: unknown): number | null {
+  const t = String(token ?? "");
+  if (!/^[A-Za-z0-9_-]{20,80}$/.test(t)) return null;
+  return (db.prepare("SELECT id FROM campaigns WHERE tv_token = ?").get(t) as { id: number } | undefined)?.id ?? null;
+}
+export const TV_COOKIE = "gnoll_tv";
